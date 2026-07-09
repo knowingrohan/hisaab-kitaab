@@ -348,7 +348,7 @@ On step 1 completion: insert `app_config` row with `owner_uid = auth.uid()`.
 
 ---
 
-## Phase 14 — Web Admin Panel (Next.js)
+## Phase 14 — Web Admin Panel (Next.js)  `DONE` — CRUD gaps closed in Phase 16
 
 **Effort**: Large (new repo)
 **Repo**: `hisaab-kitaab-web/` (sibling directory) or monorepo
@@ -400,32 +400,66 @@ npm install @supabase/supabase-js @supabase/ssr
 - **Repo location**: the admin panel lives inside the existing `web/` Next.js app (Santhe Fresh marketing site) under a `/dashboard` path prefix — **not** a sibling repo/app. One deploy, shares the Supabase client setup, and the marketing site at `/` is untouched (proxy matcher scoped to `/dashboard/:path*` only).
 - **Proxy, not middleware**: Next.js 16 renamed/deprecated `middleware.ts` → `proxy.ts` (exported function is `proxy`, not `middleware`). Implemented at `web/src/proxy.ts` — refreshes the Supabase session, redirects unauthenticated users to `/dashboard/login`, calls `get_my_role()` server-side, and blocks any role other than `owner`/`super_admin`.
 - **Super-admin auth**: `DEVELOPER_EMAILS` env var was dropped in favor of the DB-level approach. Reused the existing `co_owners` table (already grants `is_owner()`-equivalent CRUD by email) — added `co_owners.is_developer boolean` + `is_super_admin()` function in `supabase/migrations/20260709000000_super_admin_role.sql`. `get_my_role()` now returns `'super_admin'` for developer-flagged co-owners. No new RLS policies were needed since `is_owner()` already matches co-owners. Revoke access by flipping `is_developer` to `false` in SQL — no redeploy needed.
-- **Routes implemented so far**: `/dashboard/login`, `/dashboard/auth/callback`, `/dashboard` (dashboard totals), `/dashboard/staff` (add staff, assign society, toggle all 8 permissions, activate/deactivate).
-- **Still open**: `/dashboard/customers`, `/dashboard/customers/[id]`, `/dashboard/overdue`, `/dashboard/settings`, `/dashboard/admin` (super-admin cross-vendor view).
+- **Routes implemented**: `/dashboard/login`, `/dashboard/auth/callback`, `/dashboard` (totals, overdue summary, recent activity), `/dashboard/customers` (search/filter/balance table), `/dashboard/customers/[id]` (ledger, transaction table, add entry/payment), `/dashboard/customers/[id]/report` (print/save-PDF report), `/dashboard/overdue` (society groups, WhatsApp reminder links, CSV export), `/dashboard/staff` (add staff, assign society, toggle all 8 permissions, activate/deactivate), `/dashboard/settings` (vendor profile, UPI, threshold, societies), `/dashboard/admin` (super-admin operational view).
+- **Implementation note**: Kept the web panel dependency-light (no new dashboard library installed) and reused Tailwind/App Router/Supabase primitives already in `web/`.
 
 ### Pages (App Router) — original plan, paths now prefixed with `/dashboard`
 
 **Phase 14a** — Dashboard + Customer List
 - `/dashboard/login` — Google Sign-In via Supabase ✅
-- `/dashboard` — Dashboard: Total Outstanding card, Overdue summary card, Recent activity feed (totals ✅; overdue summary + activity feed still open)
-- `/dashboard/customers` — Data table: search, society filter chips, balance column, sort by balance desc 🔲
+- `/dashboard` — Dashboard: Total Outstanding card, Overdue summary card, Recent activity feed ✅
+- `/dashboard/customers` — Data table: search, society filter chips, balance column, sort by balance desc ✅
 
 **Phase 14b** — Customer Detail
-- `/dashboard/customers/[id]` — Transaction history table, balance card, You Gave + You Got buttons 🔲
-- `/dashboard/customers/[id]/report` — PDF report with date range filter, same layout as mobile 🔲
+- `/dashboard/customers/[id]` — Transaction history table, balance card, You Gave + You Got forms ✅
+- `/dashboard/customers/[id]/report` — Print/save-PDF report with mobile-aligned summary/table layout ✅
 
 **Phase 14c** — Overdue + Bulk Actions
-- `/dashboard/overdue` — Society-grouped overdue list, bulk WhatsApp link generator, CSV export button 🔲
+- `/dashboard/overdue` — Society-grouped overdue list, WhatsApp reminder links, CSV export button ✅
 
 **Phase 14d** — Staff + Settings
 - `/dashboard/staff` — Staff management table with inline permissions matrix ✅
-- `/dashboard/settings` — Vendor profile form, UPI, societies management, threshold slider 🔲
+- `/dashboard/settings` — Vendor profile form, UPI, societies management, threshold input ✅
 
 **Phase 14e** — Super-admin Panel
-- `/dashboard/admin` — All customers overview, usage stats; only accessible when `get_my_role()` returns `'super_admin'` (via `co_owners.is_developer`) 🔲
+- `/dashboard/admin` — All customers overview, usage stats; only accessible when `get_my_role()` returns `'super_admin'` (via `co_owners.is_developer`) ✅
 
 ### Design system (web)
 Same HK design tokens as Flutter: `#003886` primary, `#C0392B` red, `#16A34A` green, `#F0F2F5` background. Override shadcn/ui CSS variables in `globals.css`.
+
+---
+
+## Phase 16 — Dashboard CRUD Completion & Minimalist Redesign  `DONE` (2026-07-10)
+
+**Effort**: Medium — closed CRUD gaps left over from Phase 14, added loading states, reorganized the shell.
+
+### Audit findings (before this phase)
+- Customers: no Create, no Update, no soft-delete — only Read via table/detail
+- Entries/Payments: Create only — no way to fix a mistaken amount/date or void a bad entry from the dashboard
+- Societies: Create + Rename only — no Delete
+- Staff: Create + permission toggles + active toggle — no way to edit name/phone/email/society after creation
+- No profile menu or logout button anywhere in the dashboard shell
+- No loading feedback on any CRUD action — buttons went inert while awaiting Supabase, and full-page navigations had no skeleton, so admin panel updates appeared to hang
+
+### What shipped
+- `_components/Sidebar.tsx` + `_components/ProfileMenu.tsx` — collapsible sidebar nav (desktop) + horizontal scroll nav (mobile), profile menu with email/role + **Log out** on every dashboard page
+- `_components/Modal.tsx` — native `<dialog>`-based modal, no new dependency
+- `_components/Spinner.tsx` / `_components/Skeleton.tsx` — reusable loading primitives
+- Route-level `loading.tsx` added to `/dashboard`, `/customers`, `/customers/[id]`, `/staff`, `/overdue`, `/settings`, `/admin` (Next.js native streaming Suspense — automatic skeleton on navigation)
+- All existing forms (add entry/payment, save settings, add staff) now show an inline spinner + disabled state while pending, instead of a silent disabled button
+- **Customers**: `AddCustomerButton` (create), `CustomerSettingsPanel` (edit name/flat/society/phone/email + deactivate/reactivate)
+- **Entries/Payments**: `TransactionTable` client component replaces the static table — per-row **Edit** and **Void** (delete) actions with a confirm-free but reversible-by-re-entry flow
+- **Societies**: delete button in Settings, with a friendly message (not a raw Postgres error) if the society still has customers assigned (FK restrict)
+- **Staff**: edit modal for name/phone/email/society, plus the society name now shown under each staff member's name in the table
+- No new Supabase migrations needed — `is_owner()` RLS already grants full CRUD on `customers`, `staff`, `societies`, `entries`, `payments` to both `owner` and `super_admin` (super_admin is a `co_owners` row, which `is_owner()` already matches)
+- Verified `flutter analyze` scope untouched (no Flutter files changed) and Flutter already has loading indicators on every CRUD save flow (add entry, record payment, staff add/edit, customer settings) — no mobile changes needed
+- `npx tsc --noEmit` and `npx next build` both pass with 0 errors
+- **Post-review fix**: the sidebar/header shell was leaking onto `/dashboard/login` (and `/dashboard/auth/callback`) because `layout.tsx` sat directly under `web/src/app/dashboard/`, wrapping every nested route including the public ones. Restructured into a `web/src/app/dashboard/(app)/` route group holding all authenticated pages (`page.tsx`, `customers/`, `staff/`, `settings/`, `overdue/`, `admin/`, `_components/`, `_lib/`, `loading.tsx`, `layout.tsx`); `login/` and `auth/callback/` stay outside the group and render with no dashboard chrome. Route groups don't add a URL segment, so `/dashboard`, `/dashboard/login`, etc. are unchanged. Also added the Santhe Fresh logo (`public/logo.png`) and wordmark to the login card, which had generic "Hisaab Kitaab" branding only.
+
+### Explicitly not done here (deferred)
+- WhatsApp Business API integration — see Phase 15
+- Razorpay payment links sent via WhatsApp from app or admin panel — see Phase 15b
+- Live browser QA against a real Google OAuth session (no test credentials available in this environment) — recommend a manual smoke test before shipping: log in as owner, confirm `/dashboard/admin` is blocked; log in as super_admin, confirm it's visible; run one full create→edit→deactivate cycle on a test customer
 
 ---
 

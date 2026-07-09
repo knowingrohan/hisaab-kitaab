@@ -8,6 +8,7 @@ A Flutter Android-first app for iron/laundry press vendors to manage customer ac
 
 - [App Features](#app-features)
 - [Roles](#roles)
+- [Web Admin Panel](#web-admin-panel)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
@@ -111,6 +112,67 @@ A Flutter Android-first app for iron/laundry press vendors to manage customer ac
 | Customer | CustomerHomeScreen | No | No | Own data only (RLS) |
 
 Role is resolved via `get_my_role()` Supabase RPC after every sign-in.
+
+---
+
+## Web Admin Panel
+
+A Next.js app lives in `web/` and shares the same Supabase project as the mobile app. It serves two things on one deploy:
+
+- **Marketing landing page** — `web/` root route `/` (Santhe Fresh public site: logo, contact details, no login required)
+- **Admin dashboard** — everything under `/dashboard`, gated by Supabase auth + role
+
+The dashboard exists so the **owner and super-admin never need to open the Supabase table editor** — every piece of app data can be created, edited, or removed from the UI, and changes show up live in the Flutter app via Supabase Realtime.
+
+### Login
+
+- Route: **`/dashboard/login`**
+- Google Sign-In only (same Supabase Auth used by the mobile app)
+- After sign-in, `web/src/proxy.ts` calls `get_my_role()` server-side and only lets `owner` or `super_admin` through. `staff` and `customer` accounts are signed out and redirected back to the login page with an error — they use the mobile app only.
+- `/dashboard/auth/callback` completes the OAuth redirect.
+
+### Roles & use cases
+
+| Role | Who | Access |
+|------|-----|--------|
+| **owner** | The vendor running the business (or a co-owner added via `co_owners`) | Full CRUD on their own vendor's data: customers, staff, societies, entries, payments, vendor profile/settings, overdue reminders |
+| **super_admin** | Developer/operator (a `co_owners` row with `is_developer = true`) | Everything an owner can do, **plus** `/dashboard/admin` — a cross-panel operational view (business info, customer/outstanding/collected totals, co-owner access list, staff count) for support and diagnostics |
+
+Grant or revoke super-admin access with SQL — no redeploy needed:
+```sql
+insert into co_owners (email, is_developer) values ('dev@example.com', true)
+on conflict (email) do update set is_developer = true;
+```
+
+### Dashboard pages & what you can do from each
+
+| Route | Purpose | CRUD available |
+|-------|---------|-----------------|
+| `/dashboard` | Home — outstanding/collected totals, overdue summary, recent activity feed | Read-only overview |
+| `/dashboard/customers` | Customer list — search, filter by society, balances | **Create** (Add customer modal), Read |
+| `/dashboard/customers/[id]` | Customer ledger | **Update** customer details (name, flat, society, phone, email), **Deactivate/Reactivate** (soft delete), **Create** entries/payments, **Edit/Void** any entry or payment |
+| `/dashboard/customers/[id]/report` | Printable/PDF-style statement | Read-only |
+| `/dashboard/overdue` | Customers over the reminder threshold, grouped by society | WhatsApp reminder links, CSV export |
+| `/dashboard/staff` | Staff accounts | **Create**, **Update** (name/phone/email/society), permission toggles, **Activate/Deactivate** |
+| `/dashboard/settings` | Vendor profile & societies | **Update** business name/owner name/phone/UPI/reminder threshold, **Create/Rename/Delete** societies |
+| `/dashboard/admin` | Super-admin only — cross-vendor operational snapshot | Read-only |
+
+Every dashboard page has a **profile menu** in the top-right header (avatar + email) with the signed-in user's role and a **Log out** action — available on every page, not just Settings.
+
+### Design
+
+Minimalist admin-panel layout (collapsible sidebar + top header, inspired by common admin dashboard patterns like TailAdmin's layout conventions) styled with the same HK design tokens as the Flutter app: `#003886` primary, `#C0392B` "You Gave" red, `#16A34A` "You Got" green, `#F0F2F5` background. Route-level loading skeletons (`loading.tsx`) and in-form spinners cover every data fetch and CRUD action so the UI never appears to hang while waiting on Supabase.
+
+### Local dev
+
+```bash
+cd web
+npm install
+npm run dev      # http://localhost:3000, dashboard at /dashboard
+npm run build    # production build + typecheck
+```
+
+Requires `web/.env.local` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (see `web/.env.local.example`).
 
 ---
 

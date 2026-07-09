@@ -75,7 +75,33 @@ Config stored in `app_config` (single row, id=1). PIN and locale stored locally 
 | Phase 14.0 — Next.js web scaffold + Santhe Fresh landing page | ✅ Complete | 2026-05-21 |
 | Phase 15 — WhatsApp notifications via AiSensy Edge Function | 🔲 Blocked (needs AiSensy credentials) | 2026-05-23 |
 | Phase 15b — Razorpay payment links + webhook auto-insert | ✅ Code complete (needs Razorpay setup) | 2026-05-23 |
-| Phase 14a — Web Admin Panel: auth gate + dashboard + staff assignment | ✅ Code complete (14b/c/e pending) | 2026-07-09 |
+| Phase 14 — Web Admin Panel: owner + super-admin routes | ✅ Code complete | 2026-07-09 |
+| Phase 16 — Dashboard CRUD Completion & Minimalist Redesign | ✅ Complete | 2026-07-10 |
+
+**Session 2026-07-10 — Phase 16: Dashboard CRUD Completion & Minimalist Redesign:**
+- **Audited every dashboard route** against a full CRUD checklist. Found: customers had no Create/Update/soft-delete (Read-only table + detail); entries/payments had Create only, no way to fix or void a bad row; societies had no Delete; staff had no way to edit name/phone/email/society after creation; there was no profile menu or logout anywhere in the dashboard; and no route or action had loading feedback — client mutations went through `useTransition` but rendered no spinner, so the panel looked hung during every save (matches the reported UX complaint).
+- **RLS check before writing any code**: confirmed `is_owner()` already grants full `ALL`-command RLS to `customers`, `staff`, `societies`, `entries`, `payments` for both `owner` and `super_admin` (super_admin rows live in `co_owners`, which `is_owner()` already matches). No new migration was needed to close the CRUD gaps.
+- **Shell redesign**: `_components/Sidebar.tsx` (collapsible, desktop) + a horizontal-scroll nav for mobile, replacing the old single-row top nav; `_components/ProfileMenu.tsx` — avatar + email/role + **Log out** button, present on every dashboard page via `layout.tsx`.
+- **Loading states**: `_components/Skeleton.tsx` + `_components/Spinner.tsx`; added Next.js-native `loading.tsx` to every route segment (`/dashboard`, `/customers`, `/customers/[id]`, `/staff`, `/overdue`, `/settings`, `/admin`) so navigations get an automatic skeleton via React Suspense; every existing form's submit button now shows a spinner + "Saving…"/"Adding…" state instead of just going opaque.
+- **Customer CRUD closed**: `AddCustomerButton` (modal create), `CustomerSettingsPanel` (edit all fields + deactivate/reactivate — soft delete via `is_active`, since customers have FK-referencing entries/payments and can't be hard-deleted).
+- **Entry/payment CRUD closed**: new `TransactionTable` client component (replacing the static table on the customer detail page) adds per-row **Edit** (reopens a prefilled modal) and **Void** (delete) actions.
+- **Society delete added** in `SettingsManager`, with a translated error message instead of a raw Postgres FK-violation string when a society still has customers assigned.
+- **Staff edit added**: modal for name/phone/email/society (previously only permission checkboxes and the active toggle were editable); society name now shown inline under each staff row.
+- **Mobile app check**: grepped every Flutter CRUD save flow (add entry, record payment, staff add/edit, customer settings) — all already show a loading indicator, so no Flutter changes were needed for the "loaders on CRUD ops" ask.
+- **Verification**: `npx tsc --noEmit` and `npx next build` both pass with 0 errors in `web/`. No `lib/` (Flutter) files were touched. Live browser QA against a real Google OAuth session was not performed in this environment (no test credentials available) — flagged in TODO.md as a manual smoke-test item before shipping.
+- **Docs**: added a "Web Admin Panel" section to `README.md` covering the landing page, `/dashboard/login`, owner vs super_admin use cases, the full per-page CRUD table, and the profile/logout location; added Phase 16 to `TODO.md`.
+
+**Session 2026-07-09 (2) — Phase 14 Web Admin Panel Completion:**
+- **Completed the remaining dashboard routes** in the existing `web/` Next.js app without introducing new dependencies:
+  - `/dashboard/customers` — searchable/filterable customer table with society chips, balance columns, and balance-desc ordering.
+  - `/dashboard/customers/[id]` — customer ledger with summary cards, transaction history, and owner-side "You Gave"/"You Got" forms that insert through existing Supabase RLS.
+  - `/dashboard/customers/[id]/report` — printable/save-as-PDF customer report with the same core summary and transaction layout as the mobile report.
+  - `/dashboard/overdue` — threshold-based overdue list grouped by society, CSV export, and direct WhatsApp reminder links.
+  - `/dashboard/settings` — vendor profile, UPI, reminder threshold, and society add/rename management.
+  - `/dashboard/admin` — super-admin-only operational snapshot gated by `get_my_role() = 'super_admin'`.
+- **Dashboard landing upgraded** from three static totals to a working owner console: totals, overdue summary, recent activity feed, and a direct customers CTA.
+- **Shared web helpers added** under `web/src/app/dashboard/_lib/` for typed row shapes, balance aggregation, formatting, and reminder URL generation; small reusable stat/empty components added under `_components/`.
+- **Verification**: `npm run build` in `web/` passes with Next.js 16.2.6 + Turbopack. No Flutter/Dart files were touched.
 
 **Session 2026-07-09 — Phase 14a: Web Admin Panel Auth + Staff Assignment:**
 - **Super-admin authorization design**: Reused the existing `co_owners` table (added `20260521000001_co_owners.sql`) instead of building a parallel access-control system. New migration `supabase/migrations/20260709000000_super_admin_role.sql` adds `co_owners.is_developer boolean`, a `is_super_admin()` SECURITY DEFINER function, and updates `get_my_role()` to return `'super_admin'` for developer-flagged co-owners. Since `is_owner()` already matches any `co_owners` row by email, super-admins get full CRUD via every existing `_owner_all` RLS policy — no new policies needed. Seeded `rohanm789@gmail.com` as the developer account. Applied to local dev DB and pushed to the remote "Hisaab Kitaab" Supabase project (`hodydebjtjejmhnctjlv`).

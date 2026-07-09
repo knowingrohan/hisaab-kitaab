@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -16,6 +17,16 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F0F2F5]">
       <div className="bg-white rounded-2xl shadow-sm border border-[#E2E4E9] p-10 w-full max-w-sm text-center">
+        <Image
+          src="/logo.png"
+          alt="Santhe Fresh"
+          width={56}
+          height={56}
+          className="mx-auto mb-4 rounded-xl"
+        />
+        <p className="text-sm font-semibold tracking-wide text-[#5D5F5F] mb-1">
+          Santhe Fresh
+        </p>
         <h1 className="text-xl font-semibold text-[#1A1C1C] mb-1">
           Hisaab Kitaab
         </h1>

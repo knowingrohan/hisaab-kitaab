@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { Modal } from "../_components/Modal";
+import { Spinner } from "../_components/Spinner";
 
 type Permissions = {
   view_entries: boolean;
@@ -61,11 +63,15 @@ export function StaffTable({
     society_id: "",
   });
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<StaffRow | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const supabase = createClient();
 
   async function addStaff(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setAdding(true);
 
     const { data, error } = await supabase
       .from("staff")
@@ -79,6 +85,7 @@ export function StaffTable({
       .select()
       .single();
 
+    setAdding(false);
     if (error) {
       setError(error.message);
       return;
@@ -86,6 +93,31 @@ export function StaffTable({
 
     setStaff((prev) => [data as StaffRow, ...prev]);
     setForm({ name: "", phone: "", email: "", society_id: "" });
+  }
+
+  async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    setError(null);
+    setSavingEdit(true);
+    const formData = new FormData(e.currentTarget);
+    const updates = {
+      name: String(formData.get("name") ?? "").trim(),
+      phone: String(formData.get("phone") ?? "").trim(),
+      email: String(formData.get("email") ?? "").trim(),
+      society_id: String(formData.get("society_id") ?? "") || null,
+    };
+
+    const { error } = await supabase.from("staff").update(updates).eq("id", editing.id);
+    setSavingEdit(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setStaff((prev) =>
+      prev.map((row) => (row.id === editing.id ? { ...row, ...updates } : row))
+    );
+    setEditing(null);
   }
 
   async function togglePermission(row: StaffRow, key: keyof Permissions) {
@@ -176,9 +208,11 @@ export function StaffTable({
         </div>
         <button
           type="submit"
-          className="rounded-lg bg-[#003886] text-white text-sm font-medium px-4 py-1.5 hover:bg-[#002560]"
+          disabled={adding}
+          className="flex items-center gap-2 rounded-lg bg-[#003886] text-white text-sm font-medium px-4 py-1.5 hover:bg-[#002560] disabled:opacity-60"
         >
-          Add staff
+          {adding && <Spinner className="h-3.5 w-3.5" />}
+          {adding ? "Adding…" : "Add staff"}
         </button>
       </form>
 
@@ -190,6 +224,7 @@ export function StaffTable({
               <th className="px-4 py-3 font-medium">Contact</th>
               <th className="px-4 py-3 font-medium">Permissions</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -197,6 +232,9 @@ export function StaffTable({
               <tr key={row.id} className="border-b border-[#E2E4E9] last:border-0">
                 <td className="px-4 py-3 align-top font-medium text-[#1A1C1C]">
                   {row.name}
+                  <div className="mt-0.5 text-xs font-normal text-[#9CA3AF]">
+                    {societies.find((s) => s.id === row.society_id)?.name ?? "Unassigned"}
+                  </div>
                 </td>
                 <td className="px-4 py-3 align-top text-[#5D5F5F]">
                   <div>{row.email}</div>
@@ -233,11 +271,19 @@ export function StaffTable({
                     {row.is_active ? "Active" : "Deactivated"}
                   </button>
                 </td>
+                <td className="px-4 py-3 align-top">
+                  <button
+                    onClick={() => setEditing(row)}
+                    className="rounded-lg border border-[#E2E4E9] px-2.5 py-1.5 text-xs font-medium text-[#1A1C1C] hover:bg-[#F0F2F5]"
+                  >
+                    Edit
+                  </button>
+                </td>
               </tr>
             ))}
             {staff.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-[#9CA3AF]">
+                <td colSpan={5} className="px-4 py-6 text-center text-[#9CA3AF]">
                   No staff yet.
                 </td>
               </tr>
@@ -245,6 +291,65 @@ export function StaffTable({
           </tbody>
         </table>
       </div>
+
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Edit staff">
+        {editing && (
+          <form onSubmit={saveEdit} className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-[#5D5F5F]">Name</span>
+              <input
+                name="name"
+                defaultValue={editing.name}
+                required
+                className="min-h-11 w-full rounded-lg border border-[#E2E4E9] px-3 text-sm outline-none focus:border-[#003886] focus:ring-2 focus:ring-[#003886]/15"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-[#5D5F5F]">Phone</span>
+              <input
+                name="phone"
+                defaultValue={editing.phone}
+                required
+                className="min-h-11 w-full rounded-lg border border-[#E2E4E9] px-3 text-sm outline-none focus:border-[#003886] focus:ring-2 focus:ring-[#003886]/15"
+              />
+            </label>
+            <label className="block sm:col-span-2">
+              <span className="mb-1 block text-xs font-medium text-[#5D5F5F]">
+                Email (Google account)
+              </span>
+              <input
+                name="email"
+                type="email"
+                defaultValue={editing.email}
+                required
+                className="min-h-11 w-full rounded-lg border border-[#E2E4E9] px-3 text-sm outline-none focus:border-[#003886] focus:ring-2 focus:ring-[#003886]/15"
+              />
+            </label>
+            <label className="block sm:col-span-2">
+              <span className="mb-1 block text-xs font-medium text-[#5D5F5F]">Society</span>
+              <select
+                name="society_id"
+                defaultValue={editing.society_id ?? ""}
+                className="min-h-11 w-full rounded-lg border border-[#E2E4E9] px-3 text-sm outline-none focus:border-[#003886] focus:ring-2 focus:ring-[#003886]/15"
+              >
+                <option value="">Unassigned</option>
+                {societies.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              disabled={savingEdit}
+              className="mt-1 flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#003886] px-4 text-sm font-semibold text-white disabled:opacity-60 sm:col-span-2"
+            >
+              {savingEdit && <Spinner />}
+              {savingEdit ? "Saving…" : "Save changes"}
+            </button>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
