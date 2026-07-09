@@ -217,11 +217,11 @@ class PdfInvoiceHelper {
   }) {
     return pw.Row(
       children: [
-        _balanceTile('Total Billed', 'Rs ${customer.totalBilled}', _primary,
+        _balanceTile('Total Billed', 'Rs ${customer.totalGave}', _primary,
             bold, regular),
         pw.SizedBox(width: 12),
         _balanceTile(
-            'Paid So Far', 'Rs ${customer.totalPaid}', _green, bold, regular),
+            'Paid So Far', 'Rs ${customer.totalGot}', _green, bold, regular),
         pw.SizedBox(width: 12),
         _balanceTile(
           'Balance Due',
@@ -339,8 +339,8 @@ class PdfInvoiceHelper {
               '${entry.key + 1}',
               _truncate(c.name, 22),
               c.flatNumber,
-              'Rs ${c.totalBilled}',
-              'Rs ${c.totalPaid}',
+              'Rs ${c.totalGave}',
+              'Rs ${c.totalGot}',
               'Rs ${c.balance}',
             ];
           }).toList();

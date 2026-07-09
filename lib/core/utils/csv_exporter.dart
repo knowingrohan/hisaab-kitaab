@@ -21,8 +21,8 @@ class CsvExporter {
         c.name,
         c.flatNumber,
         c.phone ?? '',
-        c.totalBilled,
-        c.totalPaid,
+        c.totalGave,
+        c.totalGot,
         c.balance,
       ]);
     }
@@ -42,8 +42,8 @@ class CsvExporter {
       ['Customer', customer.name],
       ['Flat', customer.flatNumber],
       ['Phone', customer.phone ?? ''],
-      ['Total Billed', customer.totalBilled],
-      ['Total Paid', customer.totalPaid],
+      ['Total Billed', customer.totalGave],
+      ['Total Paid', customer.totalGot],
       ['Balance', customer.balance],
       [],
       ['Date', 'Type', 'Amount (INR)', 'Description'],

@@ -159,6 +159,23 @@ async function generateRazorpayLink(params: {
 // Template senders
 // ---------------------------------------------------------------------------
 
+async function buildPaymentFooter(params: {
+  customerId: string;
+  customerName: string;
+  phone: string;
+  balance: number;
+}): Promise<string> {
+  if (params.balance <= 0) return ALL_CLEARED_MESSAGE;
+
+  const url = await generateRazorpayLink({
+    customerId: params.customerId,
+    customerName: params.customerName,
+    phone: params.phone,
+    balanceRupees: params.balance,
+  });
+  return `To clear your remaining balance, pay here: ${url ?? 'https://pay.santhe.in'}`;
+}
+
 // Template: santhe_transaction_notification
 // Body: Hi {{1}}, *{{2}}* — Rs. {{3}} 📅 {{4}} 💰 *Total Dues: Rs. {{5}}* {{6}} _Santhe Ledger_
 async function sendEntryNotification(params: {
@@ -169,18 +186,14 @@ async function sendEntryNotification(params: {
   date: string;
   balance: number;
 }): Promise<{ ok: boolean; detail?: string }> {
-  let paymentFooter = '';
-  if (params.balance > 0) {
-    const url = await generateRazorpayLink({
+  const paymentFooter = params.balance > 0
+    ? await buildPaymentFooter({
       customerId: params.customerId,
       customerName: params.customerName,
       phone: params.to,
-      balanceRupees: params.balance,
-    });
-    paymentFooter = url
-      ? `To clear your remaining balance, pay here: ${url}`
-      : `To clear your remaining balance, pay here: https://pay.santhe.in`;
-  }
+      balance: params.balance,
+    })
+    : '';
 
   return callAiSensy(TEMPLATE_ENTRY, params.to, [
     params.customerName,
@@ -202,20 +215,12 @@ async function sendPaymentReceipt(params: {
   date: string;
   balance: number;
 }): Promise<{ ok: boolean; detail?: string }> {
-  let footer: string;
-  if (params.balance <= 0) {
-    footer = ALL_CLEARED_MESSAGE;
-  } else {
-    const url = await generateRazorpayLink({
-      customerId: params.customerId,
-      customerName: params.customerName,
-      phone: params.to,
-      balanceRupees: params.balance,
-    });
-    footer = url
-      ? `To clear your remaining balance, pay here: ${url}`
-      : `To clear your remaining balance, pay here: https://pay.santhe.in`;
-  }
+  const footer = await buildPaymentFooter({
+    customerId: params.customerId,
+    customerName: params.customerName,
+    phone: params.to,
+    balance: params.balance,
+  });
 
   return callAiSensy(TEMPLATE_PAYMENT, params.to, [
     params.customerName,

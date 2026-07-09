@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/text_helpers.dart';
 
 /// Circular avatar showing up to 2-character initials extracted from [name].
 class HKAvatar extends StatelessWidget {
@@ -16,13 +17,6 @@ class HKAvatar extends StatelessWidget {
   final Color backgroundColor;
   final Color textColor;
 
-  static String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts[0][0].toUpperCase();
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -34,7 +28,7 @@ class HKAvatar extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Text(
-        _initials(name),
+        initialsFor(name),
         style: TextStyle(
           color: textColor,
           fontSize: size * 0.34,

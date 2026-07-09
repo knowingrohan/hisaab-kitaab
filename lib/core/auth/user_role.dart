@@ -1,3 +1,5 @@
+import 'package:hisaab_kitaab/core/auth/permission_set.dart';
+
 sealed class UserRole {
   const UserRole();
 }
@@ -6,12 +8,11 @@ final class OwnerRole extends UserRole {
   const OwnerRole();
 }
 
-final class StaffRole extends UserRole {
+final class StaffRole extends UserRole with PermissionSet {
   const StaffRole(this.permissions, {this.societyId});
+  @override
   final Map<String, bool> permissions;
   final String? societyId;
-
-  bool can(String perm) => permissions[perm] == true;
 }
 
 final class CustomerRole extends UserRole {

@@ -1,3 +1,5 @@
+import 'package:hisaab_kitaab/core/utils/text_helpers.dart';
+
 class Customer {
   const Customer({
     required this.id,
@@ -63,17 +65,5 @@ class CustomerWithBalance {
   String? get phone => customer.phone;
   String? get email => customer.email;
 
-  /// Total amount billed (alias for totalGave).
-  int get totalBilled => totalGave;
-
-  /// Total amount paid (alias for totalGot).
-  int get totalPaid => totalGot;
-
-  /// First letter of each word in the name, up to 2 characters.
-  String get initials {
-    final words = name.trim().split(RegExp(r'\s+'));
-    if (words.isEmpty) return '';
-    if (words.length == 1) return words[0][0].toUpperCase();
-    return '${words[0][0]}${words[1][0]}'.toUpperCase();
-  }
+  String get initials => initialsFor(name);
 }

@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:hisaab_kitaab/core/auth/permission_set.dart';
 import 'package:hisaab_kitaab/core/supabase/supabase_tables.dart';
 
-class StaffMember {
+class StaffMember with PermissionSet {
   const StaffMember({
     required this.id,
     required this.name,
@@ -20,6 +21,7 @@ class StaffMember {
   final String name;
   final String phone;
   final String email;
+  @override
   final Map<String, bool> permissions;
   final bool isActive;
   final DateTime createdAt;
@@ -40,8 +42,6 @@ class StaffMember {
       societyId: json['society_id'] as String?,
     );
   }
-
-  bool can(String perm) => permissions[perm] == true;
 }
 
 class StaffRepository {

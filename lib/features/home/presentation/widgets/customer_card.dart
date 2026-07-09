@@ -152,11 +152,11 @@ class CustomerCard extends ConsumerWidget {
                       runSpacing: 4,
                       children: [
                         _InfoChip(
-                          label: '₹${customer.totalBilled} billed',
+                          label: '₹${customer.totalGave} billed',
                         ),
-                        if (customer.totalPaid > 0)
+                        if (customer.totalGot > 0)
                           _InfoChip(
-                            label: '₹${customer.totalPaid} paid',
+                            label: '₹${customer.totalGot} paid',
                             isGreen: true,
                           ),
                       ],

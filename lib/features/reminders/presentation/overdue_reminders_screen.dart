@@ -637,8 +637,8 @@ class _OverdueCardState extends State<_OverdueCard> {
             Row(
               children: [
                 Text(
-                  '₹${widget.customer.totalBilled} billed · '
-                  '₹${widget.customer.totalPaid} paid',
+                  '₹${widget.customer.totalGave} billed · '
+                  '₹${widget.customer.totalGot} paid',
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textSub,
