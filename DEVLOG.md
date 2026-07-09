@@ -73,6 +73,38 @@ Config stored in `app_config` (single row, id=1). PIN and locale stored locally 
 | Phase 5 — Payment Screen (You Got) | ✅ Complete | 2026-05-19 |
 | Phase 6 — Settings + Overdue Screen Redesign | ✅ Complete | 2026-05-19 |
 | Phase 14.0 — Next.js web scaffold + Santhe Fresh landing page | ✅ Complete | 2026-05-21 |
+| Phase 15 — WhatsApp notifications via AiSensy Edge Function | 🔲 Blocked (needs AiSensy credentials) | 2026-05-23 |
+| Phase 15b — Razorpay payment links + webhook auto-insert | ✅ Code complete (needs Razorpay setup) | 2026-05-23 |
+| Phase 14a — Web Admin Panel: auth gate + dashboard + staff assignment | ✅ Code complete (14b/c/e pending) | 2026-07-09 |
+
+**Session 2026-07-09 — Phase 14a: Web Admin Panel Auth + Staff Assignment:**
+- **Super-admin authorization design**: Reused the existing `co_owners` table (added `20260521000001_co_owners.sql`) instead of building a parallel access-control system. New migration `supabase/migrations/20260709000000_super_admin_role.sql` adds `co_owners.is_developer boolean`, a `is_super_admin()` SECURITY DEFINER function, and updates `get_my_role()` to return `'super_admin'` for developer-flagged co-owners. Since `is_owner()` already matches any `co_owners` row by email, super-admins get full CRUD via every existing `_owner_all` RLS policy — no new policies needed. Seeded `rohanm789@gmail.com` as the developer account. Applied to local dev DB and pushed to the remote "Hisaab Kitaab" Supabase project (`hodydebjtjejmhnctjlv`).
+- **Web admin panel scaffolded** inside the existing `web/` Next.js app under a `/dashboard` path prefix (not a separate app/repo) — keeps one deploy, reuses the Supabase client setup, and avoids colliding with the Santhe Fresh marketing site at `/`.
+  - `web/src/proxy.ts` — Next.js 16's `proxy.ts` (the framework renamed/deprecated `middleware.ts` in v16; caught via `web/AGENTS.md`'s warning and verified against the vendored Next docs). Refreshes the Supabase session and blocks any role other than `owner`/`super_admin` from every `/dashboard/*` route; matcher scoped so the public marketing site is untouched.
+  - `web/src/lib/supabase/{client,server}.ts` — `@supabase/ssr`-based browser/server clients (new dependency).
+  - `/dashboard/login` + `/dashboard/auth/callback` — Google OAuth sign-in flow.
+  - `/dashboard` — role-aware nav layout + dashboard page with live totals (outstanding, collected, active customers).
+  - `/dashboard/staff` — add staff, assign a society, toggle each of the 8 permissions live, activate/deactivate — all through RLS (owner-only enforced server-side).
+- **Fixed a pre-existing seed bug** (unrelated to this feature): `supabase/seed.sql`'s `entries.created_by`/`payments.created_by` referenced a placeholder UUID with no matching `auth.users` row, violating `entries_created_by_fkey` and breaking `supabase db reset` entirely. Added a placeholder `auth.users` row for it.
+- **Local dev environment**: Docker wasn't installed on this machine at all — installed Colima + docker CLI via Homebrew. Disabled `[analytics]` in `supabase/config.toml` (Colima can't mount its socket the way Supabase's log-analytics sidecar expects — standard Colima workaround). Edge Functions container still can't start locally under Colima due to a macOS Desktop-folder permission (TCC) — needs a manual grant in System Settings if local Edge Functions are needed; DB/RLS/seed all verified working.
+- **New skills installed**: `npx skills add supabase/agent-skills` → `.agents/skills/supabase` + `.agents/skills/supabase-postgres-best-practices` (symlinked into `.claude/skills/`), tracked via `skills-lock.json`.
+- **Remaining**: Phase 14b (customer detail pages), 14c (overdue + bulk actions), 14e (`/dashboard/admin` cross-vendor view) not yet built. `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` still need to be set in `web/.env.local` and Vercel before the panel works end-to-end.
+
+**Session 2026-05-23 (2) — Phase 15b: Razorpay Payment Links + Webhook:**
+- **Edge Function updated** (`notify-transaction/index.ts`): Added `generateRazorpayLink()` — calls Razorpay `/v1/payment_links` API (Basic auth, `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` from Supabase secrets). Uses `reference_id = customer_id`. Amount = current outstanding balance in paise. Gracefully falls back to the static `pay.santhe.in` placeholder if Razorpay keys are missing or the API call fails. Both `sendEntryNotification` and `sendPaymentReceipt` now generate real Razorpay short URLs when balance > 0.
+- **Next.js webhook** (`web/src/app/api/webhooks/razorpay/route.ts`): POST route. Verifies `x-razorpay-signature` HMAC-SHA256 against `RAZORPAY_WEBHOOK_SECRET`. Handles `payment_link.paid` event only — silently ACKs all other events. Extracts `reference_id` (= `customer_id`) + `amount_paid` (paise → rupees). Looks up the most recent entry's `created_by` for the customer (payment attribution), then inserts into `payments` via Supabase service role key. Flutter real-time stream picks up the new row automatically.
+- **Dependencies**: Added `@supabase/supabase-js` to `web/package.json`. TypeScript check passes (0 errors).
+- **Env templates**: `supabase/.env.local.example` updated with `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET`. New `web/.env.local.example` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_WEBHOOK_SECRET`.
+- **Status**: Code complete, types clean. See Phase 15b in TODO.md for the 5-step activation checklist (secrets → deploy → webhook registration → env vars → smoke test).
+
+**Session 2026-05-23 — Phase 15: WhatsApp Transaction Notifications (AiSensy):**
+- **Architecture**: Designed AiSensy WhatsApp integration. Transactions trigger a Supabase Edge Function (server-side) that calls AiSensy — API key never touches the Flutter client.
+- **Edge Function** (`supabase/functions/notify-transaction/index.ts`): Deno function reads `AISENSY_PROJECT_ID` + `AISENSY_API_KEY` from Supabase secrets. Fetches customer `name` + `phone` from DB, computes running balance (sum entries − sum payments), formats date, posts to AiSensy Send Message API with `santhe_transaction_notification` template (6 params: name, transaction type, amount, date, balance, payment link placeholder). Returns typed error codes: `NO_PHONE`, `INVALID_PHONE`, `CUSTOMER_NOT_FOUND`, `AISENSY_FAILED`.
+- **Flutter service** (`lib/shared/services/whatsapp_notification_service.dart`): `sendTransactionNotification()` invokes the Edge Function via `supabase.functions.invoke`. Fired as `unawaited()` after transaction save — never blocks the save flow. Maps error codes to user-friendly SnackBar messages.
+- **add_items_sheet.dart** + **record_payment_screen.dart**: both call the notification service. `ScaffoldMessenger` captured before any `await` to satisfy `use_build_context_synchronously`.
+- **Secrets template**: `supabase/.env.local.example` added; `supabase/.env.local` added to `.gitignore`.
+- **Status**: Code complete, `flutter analyze` → 0 issues. **Blocked on AiSensy credentials** — see Phase 15 in TODO.md for the 6-step activation checklist.
+- **Razorpay phase deferred**: Payment link generation + webhook-to-Supabase flow tracked as Phase 15b in TODO.md.
 
 **Session 2026-05-21 (2) — Phase 14.0 Santhe Fresh Landing Page + Git security fix:**
 - **Landing page plan**: Designed Santhe Fresh brand landing page — fresh & natural visual direction (deep green `#1B5E20`, warm orange `#E65100`, cream), dual audience (consumers + business owners), informational showcase with brief Santhe Ledger callout. Plan refined via Ultraplan and implemented by remote Claude Code session.

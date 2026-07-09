@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hisaab_kitaab/core/repositories/payment_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/features/customer_detail/providers/customer_detail_providers.dart';
+import 'package:hisaab_kitaab/shared/services/whatsapp_notification_service.dart';
 
 class RecordPaymentScreen extends ConsumerStatefulWidget {
   final String customerId;
@@ -43,17 +46,29 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
     }
 
     setState(() => _saving = true);
+    // Capture before any await — context must not be used across async gaps.
+    final messenger = ScaffoldMessenger.of(context);
+    final paymentDate = DateTime.now();
     try {
       await ref.read(paymentRepositoryProvider).add(
             customerId: widget.customerId,
             amount: amount,
             mode: _paymentMode,
-            paymentDate: DateTime.now(),
+            paymentDate: paymentDate,
             notes: _notesCtrl.text.trim().isEmpty
                 ? null
                 : _notesCtrl.text.trim(),
           );
       if (mounted) context.pop();
+      unawaited(
+        sendTransactionNotification(
+          messenger: messenger,
+          customerId: widget.customerId,
+          transactionType: 'payment',
+          amount: amount,
+          date: paymentDate,
+        ),
+      );
     } on Exception catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

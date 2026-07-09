@@ -7,6 +7,111 @@ Design reference: `supabase/` for DB schema, design prototype at Claude Design l
 
 ---
 
+## 🔧 Master Manual Setup Checklist
+
+Everything the owner needs to do once before going live. Work top-to-bottom — each section unlocks the next.
+
+### A — Supabase Project (one-time)
+- [ ] Install Supabase CLI: `brew install supabase/tap/supabase`
+- [ ] Create project at [supabase.com](https://supabase.com) → copy **Project URL** and **anon key**
+- [ ] `supabase init` inside the repo root → generates `supabase/config.toml`
+- [ ] Edit `supabase/seed.sql` line 16 — replace `shivaswamy@gmail.com` with the real owner Google email
+- [ ] `supabase db push` → applies schema + RLS migrations to the remote project
+- [ ] `supabase db reset` → applies migrations + seed to local dev DB
+
+### B — Google OAuth (one-time)
+- [ ] Go to [Google Cloud Console](https://console.cloud.google.com) → create or reuse a project
+- [ ] Enable **Google Identity** API: APIs & Services → Enable APIs → search "Identity"
+- [ ] Create OAuth 2.0 credential: APIs & Services → Credentials → Create → OAuth Client ID → Web application
+  - Authorized redirect URI: `https://<your-project>.supabase.co/auth/v1/callback`
+  - (Local dev: also add `http://localhost:54321/auth/v1/callback`)
+- [ ] Copy **Client ID** + **Client Secret** → paste into Supabase Dashboard → Auth → Providers → Google
+- [ ] Add to local `.env`: `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=`
+- [ ] Add to `supabase/config.toml`:
+  ```toml
+  [auth.external.google]
+  enabled = true
+  client_id = "env(GOOGLE_CLIENT_ID)"
+  secret = "env(GOOGLE_CLIENT_SECRET)"
+  ```
+
+### C — Flutter environment (one-time)
+- [ ] Create `.env` in repo root (gitignored):
+  ```
+  SUPABASE_URL=https://your-project.supabase.co
+  SUPABASE_ANON_KEY=your-anon-key
+  ```
+- [ ] Run the app: `flutter run`
+
+### D — AiSensy WhatsApp (one-time, then wait 24–48 h for Meta approval)
+- [ ] Sign up / log in at [app.aisensy.com](https://app.aisensy.com) → Custom Apps → create app → copy **Project ID** + **App Password**
+- [ ] Register **Template A** (`santhe_transaction_notification`) — Category: TRANSACTIONAL, Language: English
+  ```
+  Hi {{1}},
+
+  *{{2}}* — Rs. {{3}}
+  📅 {{4}}
+  💰 *Total Dues: Rs. {{5}}*
+
+  {{6}}
+
+  _Santhe Ledger — Santhe Fresh_
+  ```
+  Params: `{{1}}` name · `{{2}}` "Entry Added" · `{{3}}` amount · `{{4}}` date · `{{5}}` balance · `{{6}}` payment link
+- [ ] Register **Template B** (`santhe_payment_receipt`) — Category: TRANSACTIONAL, Language: English
+  ```
+  Hi {{1}},
+
+  ✅ *Payment Received* — Rs. {{2}}
+  📅 {{3}}
+  💰 *Remaining Balance: Rs. {{4}}*
+
+  {{5}}
+
+  _Santhe Ledger — Santhe Fresh_
+  ```
+  Params: `{{1}}` name · `{{2}}` amount · `{{3}}` date · `{{4}}` remaining balance · `{{5}}` payment link OR "🎉 You're all clear!"
+- [ ] Submit both for Meta approval — they process independently in 24–48 h
+- [ ] Set secrets on the remote Edge Function:
+  ```bash
+  supabase secrets set AISENSY_PROJECT_ID=xxx AISENSY_API_KEY=xxx
+  ```
+- [ ] Set local secrets: `cp supabase/.env.local.example supabase/.env.local` → fill values
+
+### E — Razorpay payment links (one-time)
+- [ ] Sign up / log in at [razorpay.com](https://razorpay.com) → Settings → API Keys → generate **Test** keys first
+- [ ] Set Razorpay secrets on the Edge Function:
+  ```bash
+  supabase secrets set RAZORPAY_KEY_ID=rzp_test_xxx RAZORPAY_KEY_SECRET=xxx
+  ```
+- [ ] Go to Razorpay Dashboard → Settings → Webhooks → Add Webhook:
+  - URL: `https://your-domain.com/api/webhooks/razorpay`
+  - Events: ☑ `payment_link.paid`
+  - Copy the displayed **Webhook Secret**
+- [ ] Fill `web/.env.local` (copy from `web/.env.local.example`):
+  ```
+  SUPABASE_URL=https://your-project.supabase.co
+  SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+  RAZORPAY_WEBHOOK_SECRET=your-webhook-secret
+  ```
+- [ ] Add the same three vars to Vercel project env vars (for production)
+
+### F — Deploy & smoke test (after D and E are done)
+- [ ] Deploy the Edge Function:
+  ```bash
+  supabase functions deploy notify-transaction
+  ```
+- [ ] **Smoke test — AiSensy**: add an entry in the app for a customer with a phone number → WhatsApp message should arrive
+- [ ] **Smoke test — Razorpay**: check the WhatsApp message has a live `rzp.io` link (not `pay.santhe.in`)
+- [ ] **Smoke test — webhook**: pay via the Razorpay link → balance should drop in the Flutter app within a few seconds (real-time stream)
+- [ ] Once everything works in test mode, swap to **live** Razorpay keys:
+  ```bash
+  supabase secrets set RAZORPAY_KEY_ID=rzp_live_xxx RAZORPAY_KEY_SECRET=xxx
+  supabase functions deploy notify-transaction
+  ```
+
+---
+
 ## ✅ Phase 12 — Supabase Backend Setup  `DONE`
 
 - [x] Schema SQL: `supabase/migrations/20260425000000_initial_schema.sql`
@@ -40,7 +145,8 @@ Design reference: `supabase/` for DB schema, design prototype at Claude Design l
 8. Save these as env vars (never commit them):
    - Flutter: `.env` → `SUPABASE_URL=`, `SUPABASE_ANON_KEY=`
    - Web: Vercel env vars → `NEXT_PUBLIC_SUPABASE_URL=`, `NEXT_PUBLIC_SUPABASE_ANON_KEY=`
-   - Web: `DEVELOPER_EMAILS=email1@x.com,email2@x.com` (super-admin access)
+   - Web: also add `web/.env.local` locally with the same two vars (see `web/.env.local.example`)
+9. Super-admin access is granted via SQL, not an env var — insert/update a row in `co_owners` with `is_developer = true` for each developer's Google account email (see `supabase/migrations/20260709000000_super_admin_role.sql`)
 
 ---
 
@@ -289,34 +395,156 @@ npx shadcn@latest init
 npm install @supabase/supabase-js @supabase/ssr
 ```
 
-### Auth middleware (`middleware.ts`)
-- Refresh Supabase session on every request
-- Redirect unauthenticated users to `/login`
-- After sign-in: call `get_my_role()` RPC; block staff/customer with 403; allow owner/super-admin
+### ✅ Decided & implemented (2026-07-09) — supersedes the plan below where they conflict
 
-### Pages (App Router)
+- **Repo location**: the admin panel lives inside the existing `web/` Next.js app (Santhe Fresh marketing site) under a `/dashboard` path prefix — **not** a sibling repo/app. One deploy, shares the Supabase client setup, and the marketing site at `/` is untouched (proxy matcher scoped to `/dashboard/:path*` only).
+- **Proxy, not middleware**: Next.js 16 renamed/deprecated `middleware.ts` → `proxy.ts` (exported function is `proxy`, not `middleware`). Implemented at `web/src/proxy.ts` — refreshes the Supabase session, redirects unauthenticated users to `/dashboard/login`, calls `get_my_role()` server-side, and blocks any role other than `owner`/`super_admin`.
+- **Super-admin auth**: `DEVELOPER_EMAILS` env var was dropped in favor of the DB-level approach. Reused the existing `co_owners` table (already grants `is_owner()`-equivalent CRUD by email) — added `co_owners.is_developer boolean` + `is_super_admin()` function in `supabase/migrations/20260709000000_super_admin_role.sql`. `get_my_role()` now returns `'super_admin'` for developer-flagged co-owners. No new RLS policies were needed since `is_owner()` already matches co-owners. Revoke access by flipping `is_developer` to `false` in SQL — no redeploy needed.
+- **Routes implemented so far**: `/dashboard/login`, `/dashboard/auth/callback`, `/dashboard` (dashboard totals), `/dashboard/staff` (add staff, assign society, toggle all 8 permissions, activate/deactivate).
+- **Still open**: `/dashboard/customers`, `/dashboard/customers/[id]`, `/dashboard/overdue`, `/dashboard/settings`, `/dashboard/admin` (super-admin cross-vendor view).
+
+### Pages (App Router) — original plan, paths now prefixed with `/dashboard`
 
 **Phase 14a** — Dashboard + Customer List
-- `/login` — Google Sign-In via Supabase
-- `/` — Dashboard: Total Outstanding card, Overdue summary card, Recent activity feed
-- `/customers` — Data table: search, society filter chips, balance column, sort by balance desc
+- `/dashboard/login` — Google Sign-In via Supabase ✅
+- `/dashboard` — Dashboard: Total Outstanding card, Overdue summary card, Recent activity feed (totals ✅; overdue summary + activity feed still open)
+- `/dashboard/customers` — Data table: search, society filter chips, balance column, sort by balance desc 🔲
 
 **Phase 14b** — Customer Detail
-- `/customers/[id]` — Transaction history table, balance card, You Gave + You Got buttons
-- `/customers/[id]/report` — PDF report with date range filter, same layout as mobile
+- `/dashboard/customers/[id]` — Transaction history table, balance card, You Gave + You Got buttons 🔲
+- `/dashboard/customers/[id]/report` — PDF report with date range filter, same layout as mobile 🔲
 
 **Phase 14c** — Overdue + Bulk Actions
-- `/overdue` — Society-grouped overdue list, bulk WhatsApp link generator, CSV export button
+- `/dashboard/overdue` — Society-grouped overdue list, bulk WhatsApp link generator, CSV export button 🔲
 
 **Phase 14d** — Staff + Settings
-- `/staff` — Staff management table with inline permissions matrix
-- `/settings` — Vendor profile form, UPI, societies management, threshold slider
+- `/dashboard/staff` — Staff management table with inline permissions matrix ✅
+- `/dashboard/settings` — Vendor profile form, UPI, societies management, threshold slider 🔲
 
 **Phase 14e** — Super-admin Panel
-- `/admin` — All customers overview, usage stats; only accessible if email in `DEVELOPER_EMAILS`
+- `/dashboard/admin` — All customers overview, usage stats; only accessible when `get_my_role()` returns `'super_admin'` (via `co_owners.is_developer`) 🔲
 
 ### Design system (web)
 Same HK design tokens as Flutter: `#003886` primary, `#C0392B` red, `#16A34A` green, `#F0F2F5` background. Override shadcn/ui CSS variables in `globals.css`.
+
+---
+
+## Phase 15 — WhatsApp Transaction Notifications (AiSensy)  `IN PROGRESS`
+
+**Effort**: Small — Edge Function + Flutter wiring already done. Blocked on AiSensy credentials.
+
+### ✅ Already implemented (2026-05-23, updated same day)
+- `supabase/functions/notify-transaction/index.ts` — Deno Edge Function: fetches customer phone, computes running balance, routes to correct AiSensy template
+  - **Entry ("You Gave")** → `santhe_transaction_notification` (6 params including payment link)
+  - **Payment ("You Got")** → `santhe_payment_receipt` (5 params; footer auto-switches to "all clear" message when balance = 0, payment link when balance > 0)
+- `lib/shared/services/whatsapp_notification_service.dart` — Flutter helper, fires after entry/payment save, shows typed SnackBar errors
+- `add_items_sheet.dart` + `record_payment_screen.dart` — both call the notification service (fire-and-forget, modal dismisses immediately)
+
+### ⏳ TODO — Manual steps required before this is live
+
+**Step 1 — Get AiSensy credentials**
+- Log in to [AiSensy Dashboard](https://app.aisensy.com) → Custom Apps
+- Create a Custom App, copy the **Project ID** and **App Password**
+
+**Step 2 — Register WhatsApp templates (2 templates required)**
+
+> Both templates need Meta approval separately (24–48 h each). Register them at the same time.
+
+**Template A — Entry notification** (`santhe_transaction_notification`)
+- AiSensy Dashboard → WA Templates → Create New
+  - Name: `santhe_transaction_notification`
+  - Category: TRANSACTIONAL
+  - Language: English
+  - Body:
+    ```
+    Hi {{1}},
+
+    *{{2}}* — Rs. {{3}}
+    📅 {{4}}
+    💰 *Total Dues: Rs. {{5}}*
+
+    {{6}}
+
+    _Santhe Ledger — Santhe Fresh_
+    ```
+  - Parameters: `{{1}}` customer name, `{{2}}` "Entry Added", `{{3}}` amount, `{{4}}` date (e.g. "23 May"), `{{5}}` running balance, `{{6}}` payment link
+
+**Template B — Payment receipt** (`santhe_payment_receipt`)
+- AiSensy Dashboard → WA Templates → Create New
+  - Name: `santhe_payment_receipt`
+  - Category: TRANSACTIONAL
+  - Language: English
+  - Body:
+    ```
+    Hi {{1}},
+
+    ✅ *Payment Received* — Rs. {{2}}
+    📅 {{3}}
+    💰 *Remaining Balance: Rs. {{4}}*
+
+    {{5}}
+
+    _Santhe Ledger — Santhe Fresh_
+    ```
+  - Parameters: `{{1}}` customer name, `{{2}}` amount paid, `{{3}}` date, `{{4}}` remaining balance (0 if fully cleared), `{{5}}` payment link (if balance > 0) OR "🎉 You're all clear! No dues remaining. Thank you!" (if balance = 0)
+- Submit both for Meta approval (24–48 h)
+- For immediate testing before approval: message the AiSensy number from the test WhatsApp number first — this opens a 24-hour session window where text messages work without a pre-approved template
+
+**Step 3 — Set secrets (remote)**
+```bash
+supabase secrets set AISENSY_PROJECT_ID=your_project_id AISENSY_API_KEY=your_app_password
+```
+
+**Step 4 — Set secrets (local dev)**
+```bash
+cp supabase/.env.local.example supabase/.env.local
+# edit supabase/.env.local with real values
+```
+
+**Step 5 — Deploy Edge Function**
+```bash
+supabase functions deploy notify-transaction
+```
+
+**Step 6 — Smoke test**
+```bash
+# Local test (needs supabase start + functions serve running)
+supabase functions serve notify-transaction --env-file supabase/.env.local
+curl -X POST http://localhost:54321/functions/v1/notify-transaction \
+  -H "Authorization: Bearer <anon-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"customer_id":"<real-uuid>","transaction_type":"entry","amount":150,"date":"2026-05-23"}'
+```
+
+### Phase 15b — Razorpay Payment Links  `DONE`
+
+**Code is complete. Manual setup steps required (do once):**
+
+1. **Set Razorpay secrets on Edge Function**:
+   ```bash
+   supabase secrets set RAZORPAY_KEY_ID=rzp_live_xxx RAZORPAY_KEY_SECRET=xxx
+   ```
+2. **Deploy the updated Edge Function**:
+   ```bash
+   supabase functions deploy notify-transaction
+   ```
+3. **Register Razorpay webhook** in Razorpay Dashboard → Settings → Webhooks:
+   - URL: `https://your-domain.com/api/webhooks/razorpay`
+   - Event: `payment_link.paid`
+   - Copy the **Webhook Secret** shown
+4. **Set Next.js env vars** (locally in `web/.env.local`, and in Vercel for prod):
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `RAZORPAY_WEBHOOK_SECRET`
+5. **Smoke test** with Razorpay test keys:
+   - Add an entry for a customer → WhatsApp should arrive with a real `rzp.io` link
+   - Customer pays via the link → balance auto-updates in Flutter (real-time stream)
+
+**How it works:**
+- `notify-transaction` Edge Function calls Razorpay's `/v1/payment_links` API with `reference_id = customer_id` and the current outstanding balance (in paise)
+- The short URL replaces the static `pay.santhe.in` placeholder in both WhatsApp templates
+- Razorpay fires `payment_link.paid` webhook → `web/src/app/api/webhooks/razorpay/route.ts` verifies HMAC signature and inserts a payment row
+- Supabase real-time stream in Flutter picks up the new payment row → balance updates automatically
 
 ---
 

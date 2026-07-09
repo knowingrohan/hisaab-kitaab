@@ -90,10 +90,25 @@ INSERT INTO public.staff (id, name, phone, email, permissions) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- Sample entries  (created_by is left as a placeholder UUID — not a real auth user)
+-- Sample entries  (created_by references this placeholder auth.users row,
+-- not a real signed-in account — dev/testing only)
 -- In production, created_by = auth.uid() of the owner or staff member.
--- For dev/testing, disable RLS or use service role when seeding entries.
 -- ---------------------------------------------------------------------------
+INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+VALUES (
+  '00000000-0000-0000-0000-000000000000',
+  '00000000-0000-0000-0000-000000000000',
+  'authenticated',
+  'authenticated',
+  'seed-placeholder@hisaabkitaab.local',
+  '',
+  now(),
+  now(),
+  now(),
+  '{"provider":"seed","providers":["seed"]}',
+  '{}'
+)
+ON CONFLICT (id) DO NOTHING;
 
 -- Rohan Mahajan — balance ₹216 outstanding (gave 384, got 168)
 INSERT INTO public.entries (id, customer_id, created_by, total_amount, description, entry_date) VALUES

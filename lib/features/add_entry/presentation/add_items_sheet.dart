@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hisaab_kitaab/core/repositories/entry_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/shared/services/whatsapp_notification_service.dart';
 import 'package:intl/intl.dart';
 
 /// Modal bottom sheet for logging an entry (bill) for a customer.
@@ -64,6 +67,8 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
     }
 
     setState(() => _saving = true);
+    // Capture before any await — context must not be used across async gaps.
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final repo = ref.read(entryRepositoryProvider);
       if (widget.existingEntryId != null) {
@@ -76,6 +81,15 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
         description: _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
       );
       if (mounted) Navigator.of(context).pop();
+      unawaited(
+        sendTransactionNotification(
+          messenger: messenger,
+          customerId: widget.customerId,
+          transactionType: 'entry',
+          amount: amount,
+          date: _selectedDate,
+        ),
+      );
     } on Exception catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

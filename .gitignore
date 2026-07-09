@@ -59,3 +59,10 @@ web/node_modules/
 
 # Supabase local temp
 supabase/.temp/
+supabase/.env.local
+.gstack/
+
+secrets/
+
+
+.codex/
