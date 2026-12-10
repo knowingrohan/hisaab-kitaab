@@ -122,16 +122,28 @@ SUPABASE_ANON_KEY=your-anon-key
 
 ## Development Status
 
-**Active redesign — see `TODO.md` for full phase list.**
+Read `STATUS.md` first: it says where the project is and what comes next. When asked
+"where are we" or "what's next", answer from it, checking anything marked not verified.
+Approved design (pending): `docs/superpowers/specs/2026-12-11-mvp-ledger-design.md`.
 
-- **Phase 12 ✅** Supabase schema + RLS + seed data
-- **Phase 13 🔲** Flutter: replace Drift with Supabase (NEXT)
-- **Phases 1–11 🔲** Flutter UI redesign (after Phase 13)
-- **Phase 14 🔲** Next.js web admin panel
+## Session End (required)
+
+Before ending a session, or when the user says they are wrapping up, update both files
+and include them in the session's last commit:
+
+1. `DEVLOG.md` — add a row to the Session Log: date and time (`YYYY-MM-DD HH:MM`), what
+   changed in code, schema, config or docs, and the commit or branch. Facts only.
+2. `STATUS.md` — rewrite it to the current state, keeping these sections:
+   - **Now**: what is in progress, on which branch, and what is blocked on whom
+   - **Next**: the ordered next steps toward go-live
+   - **Bugs and requests**: open bugs and client requests not yet done
+   - **Not verified**: anything claimed done but not tested on a device or live service
+
+Keep `STATUS.md` short enough to read in a minute. History belongs in `DEVLOG.md`.
 
 ## Important Conventions
 
-- Update `DEVLOG.md` at the end of every development session
+- Update `DEVLOG.md` and `STATUS.md` at the end of every session (see Session End)
 - `flutter analyze` must report 0 issues before any commit
 - All Supabase writes use `created_by = supabase.auth.currentUser!.id`
 - `entry_date` and `payment_date` are `date` (not `DateTime`) — vendor records the day of pickup, not the exact time
