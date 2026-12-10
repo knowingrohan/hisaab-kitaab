@@ -37,14 +37,15 @@ export async function handleHook(req: Request, deps: HookDeps): Promise<Response
     console.error("channelFor failed", e);
     return fail(500, "Could not look up login channel");
   }
-  if (!channel) return fail(403, "Not registered");
+  // Same empty answer as success so strangers cannot probe which numbers are registered.
+  if (!channel) return Response.json({});
 
   const result = channel === "whatsapp"
     ? await deps.sendWhatsApp(phone, deps.metaTemplate, code)
     : await deps.sendSms(phone, deps.msg91TemplateId, code);
   if (!result.ok) {
     console.error("send failed", channel, result.reason);
-    return fail(500, result.reason ?? "Send failed");
+    return fail(500, "Could not send the code. Try again or use SMS.");
   }
   return Response.json({});
 }

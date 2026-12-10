@@ -3,7 +3,8 @@ CREATE TABLE public.login_code_requests (
   id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   phone      text        NOT NULL,
   channel    text        NOT NULL CHECK (channel IN ('whatsapp', 'sms')),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  used_at    timestamptz
 );
 CREATE INDEX login_code_requests_phone_idx ON public.login_code_requests (phone, created_at DESC);
 -- RLS on with no policies: clients cannot read or write; only the functions below touch it.
@@ -35,18 +36,23 @@ $$;
 REVOKE ALL ON FUNCTION public.request_login_code(text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.request_login_code(text, text) TO anon, authenticated;
 
--- Channel of the newest request in the last 10 minutes, else NULL. Used by the Send SMS hook.
+-- Consumes the newest unused request from the last 10 minutes and returns its channel, else NULL.
+-- One send per request row, so the 5/hour request cap is also the send cap.
 CREATE OR REPLACE FUNCTION public.login_channel_for(p_phone text)
 RETURNS text
 LANGUAGE sql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT channel FROM public.login_code_requests
-   WHERE phone = public.normalize_phone(p_phone)
-     AND created_at > now() - interval '10 minutes'
-   ORDER BY created_at DESC LIMIT 1
+  UPDATE public.login_code_requests SET used_at = now()
+   WHERE id = (SELECT id FROM public.login_code_requests
+                WHERE phone = public.normalize_phone(p_phone)
+                  AND used_at IS NULL
+                  AND created_at > now() - interval '10 minutes'
+                ORDER BY created_at DESC LIMIT 1
+                FOR UPDATE SKIP LOCKED)
+  RETURNING channel
 $$;
 REVOKE ALL ON FUNCTION public.login_channel_for(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.login_channel_for(text) TO service_role;

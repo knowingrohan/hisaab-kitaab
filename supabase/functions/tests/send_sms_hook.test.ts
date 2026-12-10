@@ -49,11 +49,18 @@ Deno.test("bad signature -> 401, nothing sent", async () => {
   assertEquals(calls.length, 0);
 });
 
-Deno.test("no channel -> 403, nothing sent", async () => {
+Deno.test("no channel -> 200 empty body, nothing sent", async () => {
   const { deps, calls } = makeDeps(null);
   const res = await handleHook(signedRequest(), deps);
-  assertEquals(res.status, 403);
-  assertEquals((await res.json()).error.http_code, 403);
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), {});
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("empty hook secret -> 401", async () => {
+  const { deps, calls } = makeDeps("sms", { hookSecret: "" });
+  const res = await handleHook(signedRequest(), deps);
+  assertEquals(res.status, 401);
   assertEquals(calls.length, 0);
 });
 
@@ -71,7 +78,7 @@ Deno.test("sms -> MSG91 called", async () => {
   assertEquals(calls, [{ via: "msg91", to: "919876543210", code: "654321" }]);
 });
 
-Deno.test("Meta failure -> 500 with reason", async () => {
+Deno.test("Meta failure -> 500 with generic message", async () => {
   const { deps } = makeDeps("whatsapp", {
     sendWhatsApp: () => Promise.resolve({ ok: false, reason: "template missing" }),
   });
@@ -79,7 +86,7 @@ Deno.test("Meta failure -> 500 with reason", async () => {
   assertEquals(res.status, 500);
   const json = await res.json();
   assertEquals(json.error.http_code, 500);
-  assertEquals(json.error.message, "template missing");
+  assertEquals(json.error.message, "Could not send the code. Try again or use SMS.");
 });
 
 Deno.test("verifyMetaSignature accepts good, rejects bad", async () => {
