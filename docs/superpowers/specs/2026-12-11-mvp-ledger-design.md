@@ -1,6 +1,6 @@
 # Hisaab Kitaab MVP — ledger app for Santhe Fresh
 
-Date: 2026-12-11. Status: awaiting approval.
+Date: 2026-12-11. Status: approved 2026-12-11. Plan: `docs/superpowers/plans/2026-12-11-mvp-ledger.md`.
 Items marked **(my call)** were not discussed; change any of them.
 
 ## Why
