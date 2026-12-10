@@ -1,18 +1,21 @@
 # Status
 
-Updated 2026-12-11 02:58 IST. Goal: launch the MVP ledger app for Santhe Fresh
+Updated 2026-12-11 03:01 IST. Goal: launch the MVP ledger app for Santhe Fresh
 (pending since May 2026).
 
 ## Now
 
 - MVP design written, waiting for approval:
-  `docs/superpowers/specs/2026-12-11-mvp-ledger-design.md` (branch `docs/mvp-ledger-design`, not pushed).
+  `docs/superpowers/specs/2026-12-11-mvp-ledger-design.md`.
+- Branch `docs/mvp-ledger-design` holds the design and tracking docs (6 commits, not
+  pushed, not merged). `main` is 1 commit ahead of origin (`78308b8`), not pushed.
+- Tracking files are now only `STATUS.md` and `DEVLOG.md` (`TODO.md` removed).
+- `skills-lock.json` has an uncommitted change from installing the agent-browser skill.
 - Decided: Android app first (web panel secondary); roles developer > admin > staff;
   residents' login and pickup requests in Phase 2; WhatsApp via Meta directly, SMS
   backup via MSG91; Zoho Payments gateway; opening balances from Khatabook;
   Excel/CSV bulk import; one-tap billing with invoice PDF and payment link.
 - Nothing is live. Supabase project `hodydebjtjejmhnctjlv` is paused (INACTIVE).
-- `main` is 1 commit ahead of origin (`78308b8 code cleanup`), not pushed.
 
 ## Next
 
