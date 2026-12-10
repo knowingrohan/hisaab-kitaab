@@ -7,8 +7,7 @@ Updated 2026-12-11 03:01 IST. Goal: launch the MVP ledger app for Santhe Fresh
 
 - MVP design written, waiting for approval:
   `docs/superpowers/specs/2026-12-11-mvp-ledger-design.md`.
-- Branch `docs/mvp-ledger-design` holds the design and tracking docs (6 commits, not
-  pushed, not merged). `main` is 1 commit ahead of origin (`78308b8`), not pushed.
+- Design and tracking docs are merged into `main` and pushed to GitHub.
 - Tracking files are now only `STATUS.md` and `DEVLOG.md` (`TODO.md` removed).
 - `skills-lock.json` has an uncommitted change from installing the agent-browser skill.
 - Decided: Android app first (web panel secondary); roles developer > admin > staff;
