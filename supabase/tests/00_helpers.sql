@@ -23,6 +23,13 @@ begin
   set local role authenticated;
 end $$;
 
+create or replace function tests.as_anon() returns void
+language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+end $$;
+
 create or replace function tests.as_service() returns void
 language plpgsql as $$
 begin
