@@ -36,3 +36,8 @@ begin
   set local role postgres;
   perform set_config('request.jwt.claims', '', true);
 end $$;
+
+-- Lets `supabase test db` (pg_prove) treat this file as a passing test file.
+select plan(1);
+select pass('test helpers loaded');
+select * from finish();
