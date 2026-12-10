@@ -52,14 +52,23 @@ INSERT INTO public.customers (id, name, flat_number, society_id, phone) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- Admins (phone-based; test OTP 123456 in config.toml)
+-- ---------------------------------------------------------------------------
+INSERT INTO public.admins (phone, name, is_developer) VALUES
+  ('919999900001', 'Developer', true),
+  ('919999900002', 'Admin',     false)
+ON CONFLICT (phone) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
 -- Sample staff (no auth.users link — linked on first sign-in)
 -- ---------------------------------------------------------------------------
-INSERT INTO public.staff (id, name, phone, email, permissions) VALUES
+INSERT INTO public.staff (id, name, phone, email, society_id, permissions) VALUES
   (
     '30000000-0000-0000-0000-000000000001',
     'Ramesh Kumar',
-    '9845011223',
-    'ramesh@gmail.com',
+    '919999900011',
+    NULL,
+    '10000000-0000-0000-0000-000000000001',
     '{
       "view_entries": true,
       "send_reminders": true,
@@ -74,8 +83,9 @@ INSERT INTO public.staff (id, name, phone, email, permissions) VALUES
   (
     '30000000-0000-0000-0000-000000000002',
     'Suresh Babu',
-    '9731099887',
-    'suresh@gmail.com',
+    '919999900012',
+    NULL,
+    NULL,
     '{
       "view_entries": true,
       "send_reminders": false,
