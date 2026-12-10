@@ -156,3 +156,33 @@ Key routing rules:
 - Ship/deploy/PR → invoke /ship or /land-and-deploy
 - Save progress → invoke /context-save
 - Resume context → invoke /context-restore
+
+# Flutter / Dart Projects
+When working in any Flutter or Dart project, proactively load these skills **before writing code**:
+
+| Trigger | Skill to invoke |
+|---|---|
+| Designing new feature or screen | `flutter-apply-architecture-best-practices` |
+| Writing Riverpod providers or repositories | `dart-flutter-patterns` |
+| After writing or modifying any Flutter/Dart file | `flutter-dart-code-review` |
+| Before committing Flutter changes | `flutter-review` |
+| Writing Supabase SQL or migrations | `postgres-patterns` |
+| Adding or changing DB schema | `database-migrations` |
+| Building Next.js web panel | `nextjs-turbopack` |
+| Any auth, RLS, or user-input code | `security-review` |
+
+## Auto-invoke rules (no user prompt needed)
+- **Writing a new screen or widget** → invoke `flutter-apply-architecture-best-practices` first
+- **Writing a Riverpod provider** → invoke `dart-flutter-patterns` first
+- **After any Dart file edit** → invoke `flutter-dart-code-review`
+- **Writing SQL migrations** → invoke `postgres-patterns` first
+
+## Flutter project commands (hisaab-kitaab)
+```bash
+flutter run                          # run on connected device/emulator
+flutter analyze                      # must be 0 issues before commit
+flutter test                         # run all tests
+supabase start                       # start local Supabase stack
+supabase db reset                    # wipe + re-apply migrations + seed
+supabase db push                     # push migrations to remote project
+```

@@ -14,7 +14,6 @@ dependencies:
 
   # State Management
   flutter_riverpod: ^2.6.1
-  riverpod_annotation: ^2.6.1
 
   # Navigation
   go_router: ^14.8.1
@@ -41,7 +40,6 @@ dependencies:
   flutter_dotenv: ^5.2.1
   csv: ^6.0.0
   url_launcher: ^6.3.1
-  uuid: ^4.5.1
   pdf: ^3.11.1
   share_plus: ^10.1.4
 
@@ -49,11 +47,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-
-  # Riverpod code generation
-  riverpod_generator: ^2.6.3
-  custom_lint: ^0.7.5
-  riverpod_lint: ^2.6.3
 
   # App icon generation
   flutter_launcher_icons: ^0.14.3

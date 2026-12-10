@@ -131,7 +131,3 @@ final currentRoleProvider = Provider<UserRole?>((ref) {
     _ => null,
   };
 });
-
-final isAuthLoadingProvider = Provider<bool>((ref) {
-  return ref.watch(authProvider) is HKAuthLoading;
-});

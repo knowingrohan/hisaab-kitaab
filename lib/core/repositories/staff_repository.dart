@@ -109,13 +109,6 @@ class StaffRepository {
     await _client.from(SupabaseTables.staff).update(updates).eq('id', id);
   }
 
-  Future<void> updatePermissions(String id, Map<String, bool> permissions) async {
-    await _client
-        .from(SupabaseTables.staff)
-        .update({'permissions': permissions})
-        .eq('id', id);
-  }
-
   Future<void> deactivate(String id) async {
     await _client
         .from(SupabaseTables.staff)

@@ -11,7 +11,6 @@ import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 
 class PdfInvoiceHelper {
   static final _primary = PdfColor.fromInt(0xFF003886);
-  static final _primaryLight = PdfColor.fromInt(0xFFDDE8FF);
   static final _error = PdfColor.fromInt(0xFFBA1A1A);
   static final _green = PdfColor.fromInt(0xFF059669);
   static final _surface = PdfColor.fromInt(0xFFF9F9F9);
@@ -79,81 +78,6 @@ class PdfInvoiceHelper {
         customer.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
     final ts = now.millisecondsSinceEpoch;
     return _saveToTemp('invoice_${slug}_$ts.pdf', await doc.save());
-  }
-
-  static Future<File> buildMonthlySummary({
-    required List<CustomerWithBalance> customers,
-    required int totalOutstanding,
-    required AppConfig? config,
-    required DateTime generatedAt,
-  }) async {
-    final businessName = config?.businessName ?? 'My Press Shop';
-
-    final doc = pw.Document();
-    final regular = pw.Font.helvetica();
-    final bold = pw.Font.helveticaBold();
-
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(36),
-        build: (pw.Context ctx) {
-          final withBalance = customers.where((c) => c.balance > 0).length;
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              _headerBand(
-                businessName: businessName,
-                label: 'MONTHLY SUMMARY',
-                subtitle: _dateFormat.format(generatedAt),
-                date: null,
-                bold: bold,
-                regular: regular,
-              ),
-              pw.SizedBox(height: 16),
-              pw.Container(
-                width: double.infinity,
-                padding: const pw.EdgeInsets.all(14),
-                decoration: pw.BoxDecoration(
-                  color: _primaryLight,
-                  borderRadius:
-                      const pw.BorderRadius.all(pw.Radius.circular(8)),
-                ),
-                child: pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('TOTAL OUTSTANDING',
-                        style: pw.TextStyle(
-                            font: bold, fontSize: 10, color: _primary)),
-                    pw.Text('Rs $totalOutstanding',
-                        style: pw.TextStyle(
-                            font: bold,
-                            fontSize: 18,
-                            color: totalOutstanding > 0 ? _error : _green)),
-                  ],
-                ),
-              ),
-              pw.SizedBox(height: 20),
-              _sectionLabel('CUSTOMER BALANCES', bold: bold),
-              pw.SizedBox(height: 6),
-              _summaryTable(customers: customers, bold: bold, regular: regular),
-              pw.Expanded(child: pw.SizedBox()),
-              _footer(
-                upiId: null,
-                generatedAt: generatedAt,
-                bold: bold,
-                regular: regular,
-                extra:
-                    '${customers.length} customers  •  $withBalance with balance due',
-              ),
-            ],
-          );
-        },
-      ),
-    );
-
-    final ts = generatedAt.millisecondsSinceEpoch;
-    return _saveToTemp('summary_$ts.pdf', await doc.save());
   }
 
   static pw.Widget _headerBand({
@@ -321,33 +245,6 @@ class PdfInvoiceHelper {
         regular: regular,
         lastColRight: true,
         lastColColor: _green);
-  }
-
-  static pw.Widget _summaryTable({
-    required List<CustomerWithBalance> customers,
-    required pw.Font bold,
-    required pw.Font regular,
-  }) {
-    const headers = ['#', 'Customer', 'Flat', 'Billed', 'Paid', 'Balance'];
-    final data = customers.isEmpty
-        ? [
-            ['—', 'No customers', '—', '—', '—', '—']
-          ]
-        : customers.asMap().entries.map((entry) {
-            final c = entry.value;
-            return [
-              '${entry.key + 1}',
-              _truncate(c.name, 22),
-              c.flatNumber,
-              'Rs ${c.totalGave}',
-              'Rs ${c.totalGot}',
-              'Rs ${c.balance}',
-            ];
-          }).toList();
-
-    return _styledTable(
-        headers: headers, data: data, bold: bold, regular: regular,
-        lastColRight: true);
   }
 
   static pw.Widget _styledTable({

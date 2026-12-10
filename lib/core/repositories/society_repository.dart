@@ -16,14 +16,6 @@ class SocietyRepository {
         .map((rows) => rows.map(Society.fromJson).toList());
   }
 
-  Future<List<Society>> getAll() async {
-    final data = await _client
-        .from(SupabaseTables.societies)
-        .select()
-        .order('sort_order');
-    return (data as List).map((r) => Society.fromJson(r as Map<String, dynamic>)).toList();
-  }
-
   Future<void> add(String name) async {
     final count = await _client
         .from(SupabaseTables.societies)

@@ -77,42 +77,10 @@ class ConfigRepository {
     return data == null ? null : AppConfig.fromJson(data);
   }
 
-  Future<bool> isOnboardingDone() async {
-    final config = await getConfig();
-    return config != null;
-  }
-
   Future<void> upsert(Map<String, dynamic> updates) async {
     await _client
         .from(SupabaseTables.appConfig)
         .upsert({'id': 1, ...updates});
-  }
-
-  Future<void> setOwner({
-    required String uid,
-    required String email,
-    required String name,
-  }) async {
-    await upsert({
-      'owner_uid': uid,
-      'owner_email': email,
-      'owner_name': name,
-    });
-  }
-
-  Future<void> completeOnboarding({
-    required String businessName,
-    required String ownerName,
-    String? phone,
-    String? upiId,
-  }) async {
-    final updates = <String, dynamic>{
-      'business_name': businessName,
-      'owner_name': ownerName,
-    };
-    if (phone != null) updates['phone'] = phone;
-    if (upiId != null) updates['upi_id'] = upiId;
-    await upsert(updates);
   }
 }
 
