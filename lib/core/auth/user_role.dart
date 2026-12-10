@@ -4,8 +4,9 @@ sealed class UserRole {
   const UserRole();
 }
 
-final class OwnerRole extends UserRole {
-  const OwnerRole();
+final class AdminRole extends UserRole {
+  const AdminRole({required this.isDeveloper});
+  final bool isDeveloper;
 }
 
 final class StaffRole extends UserRole with PermissionSet {
@@ -26,9 +27,27 @@ final class UnknownRole extends UserRole {
 
 extension UserRoleName on UserRole {
   String get displayName => switch (this) {
-        OwnerRole() => 'Owner',
-        StaffRole() => 'Staff',
-        CustomerRole() => 'Customer',
-        UnknownRole() => 'Unknown',
-      };
+    AdminRole(:final isDeveloper) => isDeveloper ? 'Developer' : 'Admin',
+    StaffRole() => 'Staff',
+    CustomerRole() => 'Customer',
+    UnknownRole() => 'Unknown',
+  };
+}
+
+/// Maps a `get_my_role()` value to a [UserRole]. 'customer' is Phase 2 and
+/// maps to [UnknownRole]. [staffRow] is the caller's staff row, needed for 'staff'.
+UserRole roleFromRpc(String value, {Map<String, dynamic>? staffRow}) {
+  switch (value) {
+    case 'developer':
+      return const AdminRole(isDeveloper: true);
+    case 'admin':
+      return const AdminRole(isDeveloper: false);
+    case 'staff':
+      if (staffRow == null) return const UnknownRole();
+      final raw = (staffRow['permissions'] as Map?) ?? const {};
+      final perms = raw.map((k, v) => MapEntry(k as String, v == true));
+      return StaffRole(perms, societyId: staffRow['society_id'] as String?);
+    default:
+      return const UnknownRole();
+  }
 }

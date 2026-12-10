@@ -35,15 +35,13 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
   late DateTime _selectedDate;
   bool _saving = false;
 
-  bool get _isOwner => widget.role is OwnerRole;
+  bool get _isOwner => widget.role is AdminRole;
 
   @override
   void initState() {
     super.initState();
-    _amountCtrl =
-        TextEditingController(text: '${widget.entry.amount}');
-    _descCtrl =
-        TextEditingController(text: widget.entry.description ?? '');
+    _amountCtrl = TextEditingController(text: '${widget.entry.amount}');
+    _descCtrl = TextEditingController(text: widget.entry.description ?? '');
     _selectedDate = widget.entry.date;
   }
 
@@ -85,12 +83,14 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
     final user = Supabase.instance.client.auth.currentUser;
     final editorName =
         (user?.userMetadata?['full_name'] as String?)?.isNotEmpty == true
-            ? user!.userMetadata!['full_name'] as String
-            : user?.email ?? 'Owner';
+        ? user!.userMetadata!['full_name'] as String
+        : user?.email ?? 'Owner';
 
     setState(() => _saving = true);
     try {
-      await ref.read(entryRepositoryProvider).updateEntry(
+      await ref
+          .read(entryRepositoryProvider)
+          .updateEntry(
             entryId: widget.entry.id,
             newAmount: amount,
             newDescription: _descCtrl.text.trim().isEmpty
@@ -103,9 +103,9 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
       if (mounted) Navigator.of(context).pop();
     } on Exception catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error saving: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error saving: $e')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -118,7 +118,8 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Entry'),
         content: Text(
-            'Delete this entry of ₹${widget.entry.amount}? This cannot be undone.'),
+          'Delete this entry of ₹${widget.entry.amount}? This cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -151,8 +152,7 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
         ? keyboardHeight + 8
         : (bottomPadding > 0 ? bottomPadding + 8 : 24);
 
-    final historyAsync =
-        ref.watch(entryEditHistoryProvider(widget.entry.id));
+    final historyAsync = ref.watch(entryEditHistoryProvider(widget.entry.id));
 
     return Container(
       decoration: const BoxDecoration(
@@ -218,7 +218,9 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                 if (widget.entry.editCount > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF3C7),
                       borderRadius: BorderRadius.circular(8),
@@ -227,8 +229,11 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.edit_outlined,
-                            size: 12, color: AppColors.warnAmber),
+                        const Icon(
+                          Icons.edit_outlined,
+                          size: 12,
+                          color: AppColors.warnAmber,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           'EDITED',
@@ -283,8 +288,7 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                     child: Row(
                       children: [
                         Padding(
-                          padding:
-                              const EdgeInsets.only(left: 16, right: 8),
+                          padding: const EdgeInsets.only(left: 16, right: 8),
                           child: Text(
                             '₹',
                             style: TextStyle(
@@ -313,7 +317,9 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                               border: InputBorder.none,
                               filled: false,
                               contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 4, vertical: 14),
+                                horizontal: 4,
+                                vertical: 14,
+                              ),
                             ),
                           ),
                         ),
@@ -348,17 +354,20 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
-                            color: AppColors.borderColor),
+                          color: AppColors.borderColor,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
-                            color: AppColors.borderColor),
+                          color: AppColors.borderColor,
+                        ),
                       ),
                       disabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
-                            color: AppColors.borderColor),
+                          color: AppColors.borderColor,
+                        ),
                       ),
                     ),
                   ),
@@ -379,7 +388,9 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                     onTap: _isOwner ? _pickDate : null,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 14),
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
                         color: _isOwner
                             ? AppColors.surfaceContainerLowest
@@ -391,8 +402,7 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                         children: [
                           Expanded(
                             child: Text(
-                              DateFormat('dd/MM/yyyy')
-                                  .format(_selectedDate),
+                              DateFormat('dd/MM/yyyy').format(_selectedDate),
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
@@ -400,8 +410,11 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                             ),
                           ),
                           if (_isOwner)
-                            const Icon(Icons.calendar_today_outlined,
-                                size: 18, color: AppColors.textMuted),
+                            const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
                         ],
                       ),
                     ),
@@ -452,15 +465,13 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                     child: SizedBox(
                       height: 52,
                       child: FilledButton(
-                        onPressed:
-                            (_saving || !_hasChanges) ? null : _save,
+                        onPressed: (_saving || !_hasChanges) ? null : _save,
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           disabledBackgroundColor:
                               AppColors.surfaceContainerHigh,
-                          disabledForegroundColor:
-                              AppColors.onSurfaceVariant,
+                          disabledForegroundColor: AppColors.onSurfaceVariant,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -477,7 +488,8 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                             : Text(
                                 _hasChanges ? 'Save Changes' : 'No changes',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w700),
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                       ),
                     ),
@@ -514,8 +526,11 @@ class _EditHistorySection extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.warning_amber_rounded,
-                size: 14, color: AppColors.warnAmber),
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 14,
+              color: AppColors.warnAmber,
+            ),
             const SizedBox(width: 6),
             Text(
               'EDIT HISTORY · ${history.length} ${history.length == 1 ? 'CHANGE' : 'CHANGES'}',
@@ -550,8 +565,7 @@ class _EditHistoryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-            color: AppColors.warnAmber.withAlpha(80)),
+        border: Border.all(color: AppColors.warnAmber.withAlpha(80)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,7 +617,8 @@ class _EditHistoryCard extends StatelessWidget {
     if (record.dateChanged) {
       final fmt = DateFormat('d MMM yyyy');
       diffs.add(
-          'Date: ${fmt.format(record.dateBefore)} → ${fmt.format(record.dateAfter)}');
+        'Date: ${fmt.format(record.dateBefore)} → ${fmt.format(record.dateAfter)}',
+      );
     }
     return diffs;
   }

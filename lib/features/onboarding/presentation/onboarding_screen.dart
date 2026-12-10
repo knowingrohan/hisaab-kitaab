@@ -41,10 +41,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.dispose();
   }
 
-  Future<void> _onGetStarted() async {
-    await ref.read(onboardingNotifierProvider.notifier).createInitialConfig();
-    if (mounted) setState(() => _step = 1);
-  }
+  void _onGetStarted() => setState(() => _step = 1);
 
   Future<void> _onContinue() async {
     if (_step < _totalFormSteps) {
@@ -65,9 +62,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (mounted) setState(() => _step = 5);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Something went wrong: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Something went wrong: $e')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -80,7 +77,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _addSociety() {
     final name = _societyCtrl.text.trim();
-    if (name.isEmpty || _societies.length >= 5 || _societies.contains(name)) return;
+    if (name.isEmpty || _societies.length >= 5 || _societies.contains(name)) {
+      return;
+    }
     setState(() {
       _societies.add(name);
       _societyCtrl.clear();
@@ -96,9 +95,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 280),
       transitionBuilder: (child, anim) => SlideTransition(
-        position:
-            Tween<Offset>(begin: const Offset(0.08, 0), end: Offset.zero)
-                .animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
+        position: Tween<Offset>(
+          begin: const Offset(0.08, 0),
+          end: Offset.zero,
+        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
         child: FadeTransition(opacity: anim, child: child),
       ),
       child: _buildStep(),
@@ -109,75 +109,72 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return switch (_step) {
       0 => _WelcomeStep(key: const ValueKey(0), onGetStarted: _onGetStarted),
       1 => _FormStep(
-          key: const ValueKey(1),
-          stepIndex: 1,
-          totalSteps: _totalFormSteps,
-          onBack: _onBack,
-          onContinue: _step1Valid ? _onContinue : null,
-          saving: _saving,
-          title: 'Your Profile',
-          subtitle: 'Tell us about your business',
-          child: _ProfileFields(
-            ownerCtrl: _ownerNameCtrl,
-            businessCtrl: _businessNameCtrl,
-            onChanged: () => setState(() {}),
-          ),
+        key: const ValueKey(1),
+        stepIndex: 1,
+        totalSteps: _totalFormSteps,
+        onBack: _onBack,
+        onContinue: _step1Valid ? _onContinue : null,
+        saving: _saving,
+        title: 'Your Profile',
+        subtitle: 'Tell us about your business',
+        child: _ProfileFields(
+          ownerCtrl: _ownerNameCtrl,
+          businessCtrl: _businessNameCtrl,
+          onChanged: () => setState(() {}),
         ),
+      ),
       2 => _FormStep(
-          key: const ValueKey(2),
-          stepIndex: 2,
-          totalSteps: _totalFormSteps,
-          onBack: _onBack,
-          onContinue: _onContinue,
-          saving: _saving,
-          title: 'Payment Setup',
-          subtitle: 'Add your UPI ID to share payment links',
-          isOptional: true,
-          child: _UpiFields(
-            upiCtrl: _upiCtrl,
-            onChanged: () => setState(() {}),
-          ),
-        ),
+        key: const ValueKey(2),
+        stepIndex: 2,
+        totalSteps: _totalFormSteps,
+        onBack: _onBack,
+        onContinue: _onContinue,
+        saving: _saving,
+        title: 'Payment Setup',
+        subtitle: 'Add your UPI ID to share payment links',
+        isOptional: true,
+        child: _UpiFields(upiCtrl: _upiCtrl, onChanged: () => setState(() {})),
+      ),
       3 => _FormStep(
-          key: const ValueKey(3),
-          stepIndex: 3,
-          totalSteps: _totalFormSteps,
-          onBack: _onBack,
-          onContinue: _onContinue,
-          saving: _saving,
-          title: 'Your Societies',
-          subtitle: 'Add the residential societies you serve (up to 5)',
-          isOptional: true,
-          child: _SocietiesFields(
-            societyCtrl: _societyCtrl,
-            societies: _societies,
-            onAdd: _addSociety,
-            onRemove: (s) => setState(() => _societies.remove(s)),
-          ),
+        key: const ValueKey(3),
+        stepIndex: 3,
+        totalSteps: _totalFormSteps,
+        onBack: _onBack,
+        onContinue: _onContinue,
+        saving: _saving,
+        title: 'Your Societies',
+        subtitle: 'Add the residential societies you serve (up to 5)',
+        isOptional: true,
+        child: _SocietiesFields(
+          societyCtrl: _societyCtrl,
+          societies: _societies,
+          onAdd: _addSociety,
+          onRemove: (s) => setState(() => _societies.remove(s)),
         ),
+      ),
       4 => _FormStep(
-          key: const ValueKey(4),
-          stepIndex: 4,
-          totalSteps: _totalFormSteps,
-          onBack: _onBack,
-          onContinue: _onContinue,
-          saving: _saving,
-          title: 'Payment Alerts',
-          subtitle: 'Notify when a customer owes more than this amount',
-          child: _AlertFields(
-            threshold: _threshold,
-            onSelect: (v) => setState(() => _threshold = v),
-          ),
-        ),
-      _ => _AllSetStep(
-          key: const ValueKey(5),
-          businessName: _businessNameCtrl.text.trim(),
-          ownerName: _ownerNameCtrl.text.trim(),
-          upiId: _upiCtrl.text.trim(),
-          societies: List.unmodifiable(_societies),
+        key: const ValueKey(4),
+        stepIndex: 4,
+        totalSteps: _totalFormSteps,
+        onBack: _onBack,
+        onContinue: _onContinue,
+        saving: _saving,
+        title: 'Payment Alerts',
+        subtitle: 'Notify when a customer owes more than this amount',
+        child: _AlertFields(
           threshold: _threshold,
-          onGoToApp: () => context.go('/'),
+          onSelect: (v) => setState(() => _threshold = v),
         ),
+      ),
+      _ => _AllSetStep(
+        key: const ValueKey(5),
+        businessName: _businessNameCtrl.text.trim(),
+        ownerName: _ownerNameCtrl.text.trim(),
+        upiId: _upiCtrl.text.trim(),
+        societies: List.unmodifiable(_societies),
+        threshold: _threshold,
+        onGoToApp: () => context.go('/'),
+      ),
     };
   }
 }
@@ -587,8 +584,11 @@ class _UpiFields extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.link_rounded,
-                    size: 15, color: AppColors.gotGreen),
+                const Icon(
+                  Icons.link_rounded,
+                  size: 15,
+                  color: AppColors.gotGreen,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -743,8 +743,11 @@ class _AlertFields extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.info_outline,
-                  size: 16, color: AppColors.warnAmber),
+              const Icon(
+                Icons.info_outline,
+                size: 16,
+                color: AppColors.warnAmber,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -842,7 +845,9 @@ class _AllSetStep extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 20, vertical: 8),
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.cardBackground,
                   borderRadius: BorderRadius.circular(16),

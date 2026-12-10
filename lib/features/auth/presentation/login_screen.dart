@@ -1,18 +1,98 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
 
-class LoginScreen extends ConsumerWidget {
+const _resendDelaySeconds = 30;
+const _smsHintDelaySeconds = 60;
+const _codeLength = 6;
+
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authProvider);
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _phoneCtrl = TextEditingController();
+  final _codeCtrl = TextEditingController();
+  Timer? _ticker;
+  int _secondsSinceSend = 0;
+  bool _codeSent = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _phoneCtrl.dispose();
+    _codeCtrl.dispose();
+    super.dispose();
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    _secondsSinceSend = 0;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _secondsSinceSend++);
+    });
+  }
+
+  String _messageFor(Object e) => e is InvalidPhoneException
+      ? 'Enter a 10-digit mobile number'
+      : 'Something went wrong: ${e.toString().replaceFirst('Exception: ', '')}';
+
+  Future<void> _send(LoginChannel channel) async {
+    if (normalizeIndianPhone(_phoneCtrl.text) == null) {
+      setState(() => _error = _messageFor(const InvalidPhoneException()));
+      return;
+    }
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
+    try {
+      await ref
+          .read(authProvider.notifier)
+          .requestCode(_phoneCtrl.text, channel);
+      if (!mounted) return;
+      _startTicker();
+      setState(() => _codeSent = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = _messageFor(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verify() async {
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
+    try {
+      await ref
+          .read(authProvider.notifier)
+          .verifyCode(_phoneCtrl.text, _codeCtrl.text.trim());
+    } catch (e) {
+      if (mounted) setState(() => _error = _messageFor(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isLoading = authState is HKAuthLoading;
+    final authState = ref.watch(authProvider);
+    final error =
+        _error ?? (authState is HKAuthError ? authState.message : null);
+    final canResend = _secondsSinceSend >= _resendDelaySeconds;
 
     return Scaffold(
       body: Container(
@@ -24,225 +104,167 @@ class LoginScreen extends ConsumerWidget {
           ),
         ),
         child: SafeArea(
-          child: Column(
-            children: [
-              // ── Brand hero ──────────────────────────────────────────────
-              Expanded(
-                flex: 3,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 40, 32, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: const Center(
-                          child: Text('🧺', style: TextStyle(fontSize: 36)),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Welcome to\nSanthe Ledger',
-                        style: theme.textTheme.displayMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          height: 1.05,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Manage customer accounts, payments and balances.',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.75),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'by Santhe Fresh',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.5),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 24),
+                const Text('🧺', style: TextStyle(fontSize: 40)),
+                const SizedBox(height: 16),
+                Text(
+                  'Welcome to\nSanthe Ledger',
+                  style: theme.textTheme.displayMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    height: 1.05,
                   ),
                 ),
-              ),
-
-              // ── Role info cards ─────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  children: [
-                    _RoleCard(
-                      icon: Icons.storefront_rounded,
-                      role: 'Owner',
-                      desc: 'Full access',
-                    ),
-                    const SizedBox(width: 10),
-                    _RoleCard(
-                      icon: Icons.person_rounded,
-                      role: 'Staff',
-                      desc: 'Record entries',
-                    ),
-                    const SizedBox(width: 10),
-                    _RoleCard(
-                      icon: Icons.receipt_long_rounded,
-                      role: 'Customer',
-                      desc: 'View balance',
-                    ),
-                  ],
+                const SizedBox(height: 8),
+                Text(
+                  'by Santhe Fresh',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.5),
+                    letterSpacing: 0.5,
+                  ),
                 ),
-              ),
-
-              // ── Actions ─────────────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
-                child: Column(
-                  children: [
-                    if (authState is HKAuthError) ...[
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: AppColors.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          authState.message,
-                          style: TextStyle(color: AppColors.error),
-                        ),
-                      ),
-                    ],
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: isLoading
-                            ? null
-                            : () => ref
-                                .read(authProvider.notifier)
-                                .signInWithGoogle(),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(vertical: 18),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        icon: isLoading
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.primary,
-                                ),
-                              )
-                            : const Icon(Icons.login_rounded, size: 22),
-                        label: Text(
-                          isLoading ? 'Signing in…' : 'Continue with Google',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 32),
+                _field(
+                  controller: _phoneCtrl,
+                  label: 'Mobile number',
+                  prefix: '+91 ',
+                  maxLength: 15,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.phone,
                 ),
-              ),
-
-              // ── Register link ────────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'New customer? ',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.65),
-                        fontSize: 14,
-                      ),
+                if (_codeSent) ...[
+                  const SizedBox(height: 12),
+                  _field(
+                    controller: _codeCtrl,
+                    label: '6-digit code',
+                    maxLength: _codeLength,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.number,
+                  ),
+                ],
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    GestureDetector(
-                      onTap: () => context.push('/register'),
-                      child: const Text(
-                        'Register here →',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          decoration: TextDecoration.underline,
-                          decorationColor: Colors.white,
-                        ),
-                      ),
+                    child: Text(
+                      error,
+                      style: const TextStyle(color: AppColors.error),
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+                const SizedBox(height: 16),
+                if (_codeSent) ...[
+                  _primaryButton(
+                    label: 'Verify',
+                    onPressed:
+                        _busy || _codeCtrl.text.trim().length < _codeLength
+                        ? null
+                        : _verify,
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _busy || !canResend
+                        ? null
+                        : () => _send(LoginChannel.whatsapp),
+                    child: Text(
+                      canResend
+                          ? 'Resend code'
+                          : 'Resend code in '
+                                '${_resendDelaySeconds - _secondsSinceSend}s',
+                    ),
+                  ),
+                  if (_secondsSinceSend >= _smsHintDelaySeconds)
+                    TextButton(
+                      onPressed: _busy ? null : () => _send(LoginChannel.sms),
+                      child: const Text('No code? Try SMS'),
+                    ),
+                ] else ...[
+                  _primaryButton(
+                    label: 'Send code on WhatsApp',
+                    onPressed: _busy
+                        ? null
+                        : () => _send(LoginChannel.whatsapp),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton(
+                      onPressed: _busy ? null : () => _send(LoginChannel.sms),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Send code by SMS'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-class _RoleCard extends StatelessWidget {
-  const _RoleCard({
-    required this.icon,
-    required this.role,
-    required this.desc,
-  });
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    required int maxLength,
+    required bool enabled,
+    required TextInputType keyboardType,
+    String? prefix,
+  }) {
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      keyboardType: keyboardType,
+      maxLength: maxLength,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixText: prefix,
+        counterText: '',
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
 
-  final IconData icon;
-  final String role;
-  final String desc;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.2),
-            width: 1,
+  Widget _primaryButton({required String label, VoidCallback? onPressed}) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.primary,
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
-        child: Column(
-          children: [
-            Icon(icon, color: Colors.white, size: 22),
-            const SizedBox(height: 6),
-            Text(
-              role,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
+        child: _busy
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(
+                label,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              desc,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.65),
-                fontSize: 10,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

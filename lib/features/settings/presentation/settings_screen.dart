@@ -131,7 +131,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Cannot delete — customers are assigned to this society'),
+            content: Text(
+              'Cannot delete — customers are assigned to this society',
+            ),
           ),
         );
       }
@@ -150,7 +152,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Disable App Lock'),
-          content: const Text('Are you sure you want to remove PIN protection?'),
+          content: const Text(
+            'Are you sure you want to remove PIN protection?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
@@ -169,7 +173,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
       if (confirmed != true || !mounted) return;
       await ref.read(appLockProvider.notifier).disableLock();
-      messenger.showSnackBar(const SnackBar(content: Text('App lock disabled')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('App lock disabled')),
+      );
     }
   }
 
@@ -186,7 +192,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final configAsync = ref.watch(appConfigProvider);
     final config = configAsync.valueOrNull;
     final role = ref.watch(currentRoleProvider);
-    final isOwner = role is OwnerRole;
+    final isOwner = role is AdminRole;
 
     configAsync.whenData((c) {
       if (c != null) _loadConfig(c);
@@ -220,7 +226,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             trailing: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
@@ -303,7 +312,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           hintText: 'e.g. Raju Press Wala',
                           prefixIcon: Icon(Icons.store_outlined),
                         ),
-                        onSubmitted: (v) => _upsert({'business_name': v.trim()}),
+                        onSubmitted: (v) =>
+                            _upsert({'business_name': v.trim()}),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -382,8 +392,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   ? AppColors.primary
                                   : AppColors.borderColor,
                             ),
-                            onSelected: (_) =>
-                                _upsert({'threshold_amount': v}),
+                            onSelected: (_) => _upsert({'threshold_amount': v}),
                           );
                         }).toList(),
                       ),
@@ -420,24 +429,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
-                        children: [
-                          '{customer_name}',
-                          '{amount}',
-                          '{business_name}',
-                        ]
-                            .map(
-                              (v) => ActionChip(
-                                label: Text(
-                                  v,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 11,
+                        children:
+                            ['{customer_name}', '{amount}', '{business_name}']
+                                .map(
+                                  (v) => ActionChip(
+                                    label: Text(
+                                      v,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    onPressed: () => _insertVariable(v),
                                   ),
-                                ),
-                                onPressed: () => _insertVariable(v),
-                              ),
-                            )
-                            .toList(),
+                                )
+                                .toList(),
                       ),
                       const SizedBox(height: 12),
                       AnimatedBuilder(
@@ -484,13 +490,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           FilledButton(
                             onPressed: () {
                               _upsert({
-                                'whatsapp_template':
-                                    _templateCtrl.text.trim(),
+                                'whatsapp_template': _templateCtrl.text.trim(),
                               });
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Template saved'),
-                                ),
+                                const SnackBar(content: Text('Template saved')),
                               );
                             },
                             child: const Text('Save Template'),
@@ -517,8 +520,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             icon: Icons.location_city_outlined,
                             iconColor: const Color(0xFF0EA5E9),
                             label: 'Societies',
-                            subtitle:
-                                '${societies.length} added',
+                            subtitle: '${societies.length} added',
                           ),
                           if (societies.isNotEmpty) ...[
                             const Divider(height: 1, indent: 56),
@@ -531,8 +533,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                       dense: true,
                                       contentPadding:
                                           const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ),
+                                            horizontal: 8,
+                                          ),
                                       leading: const Icon(
                                         Icons.circle,
                                         size: 8,
@@ -554,9 +556,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                               size: 18,
                                             ),
                                             onPressed: () =>
-                                                _showSocietyDialog(
-                                              existing: s,
-                                            ),
+                                                _showSocietyDialog(existing: s),
                                           ),
                                           IconButton(
                                             icon: const Icon(
@@ -564,8 +564,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                               size: 18,
                                               color: AppColors.error,
                                             ),
-                                            onPressed: () =>
-                                                _deleteSociety(s),
+                                            onPressed: () => _deleteSociety(s),
                                           ),
                                         ],
                                       ),
@@ -617,7 +616,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             const Divider(height: 1),
                             Consumer(
                               builder: (context, ref, _) {
-                                final pendingCount = ref.watch(pendingCustomersCountProvider);
+                                final pendingCount = ref.watch(
+                                  pendingCustomersCountProvider,
+                                );
                                 return _navTile(
                                   icon: Icons.person_add_outlined,
                                   iconColor: AppColors.warnAmber,
@@ -625,8 +626,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   subtitle: pendingCount > 0
                                       ? '$pendingCount customer${pendingCount == 1 ? '' : 's'} waiting for approval'
                                       : 'Customer self-registration requests',
-                                  badge: pendingCount > 0 ? '$pendingCount' : null,
-                                  onTap: () => context.push('/pending-customers'),
+                                  badge: pendingCount > 0
+                                      ? '$pendingCount'
+                                      : null,
+                                  onTap: () =>
+                                      context.push('/pending-customers'),
                                 );
                               },
                             ),
@@ -654,9 +658,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B).withValues(
-                                  alpha: 0.12,
-                                ),
+                                color: const Color(
+                                  0xFFF59E0B,
+                                ).withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(
@@ -705,9 +709,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1).withValues(
-                                  alpha: 0.1,
-                                ),
+                                color: const Color(
+                                  0xFF6366F1,
+                                ).withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(
@@ -810,10 +814,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Center(
                   child: Text(
                     "Made for Bharat's Digital Dhobis",
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                   ),
                 ),
               ],
@@ -885,18 +886,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       title: Text(
         label,
-        style: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
-        ),
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
       subtitle: subtitle != null
           ? Text(
               subtitle,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSub,
-              ),
+              style: const TextStyle(fontSize: 12, color: AppColors.textSub),
             )
           : null,
       trailing: Row(
@@ -920,10 +915,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
           if (showChevron)
-            const Icon(
-              Icons.chevron_right,
-              color: AppColors.textMuted,
-            ),
+            const Icon(Icons.chevron_right, color: AppColors.textMuted),
         ],
       ),
       onTap: onTap,

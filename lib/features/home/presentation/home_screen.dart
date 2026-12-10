@@ -38,8 +38,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ) {
     var list = all;
     // Staff with an assigned society always see only their society's customers.
-    final staffSocietyId =
-        role is StaffRole ? role.societyId : null;
+    final staffSocietyId = role is StaffRole ? role.societyId : null;
     if (staffSocietyId != null) {
       list = list.where((c) => c.societyId == staffSocietyId).toList();
     } else if (_selectedSocietyId != null) {
@@ -48,10 +47,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
       list = list
-          .where((c) =>
-              c.name.toLowerCase().contains(q) ||
-              c.flatNumber.toLowerCase().contains(q) ||
-              (c.phone != null && c.phone!.toLowerCase().contains(q)))
+          .where(
+            (c) =>
+                c.name.toLowerCase().contains(q) ||
+                c.flatNumber.toLowerCase().contains(q) ||
+                (c.phone != null && c.phone!.toLowerCase().contains(q)),
+          )
           .toList();
     }
     return list;
@@ -69,7 +70,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   bool _canAddCustomer(UserRole? role) {
     return switch (role) {
-      OwnerRole() => true,
+      AdminRole() => true,
       StaffRole(:final permissions) => permissions['add_customers'] == true,
       _ => false,
     };
@@ -119,9 +120,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
               trailing: [
-                if (overdueCount > 0)
-                  _OverdueBadge(count: overdueCount),
-                if (role is OwnerRole)
+                if (overdueCount > 0) _OverdueBadge(count: overdueCount),
+                if (role is AdminRole)
                   HKHeaderIconButton(
                     icon: Icons.settings_outlined,
                     onPressed: () => context.push('/settings'),
@@ -129,8 +129,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 HKHeaderIconButton(
                   icon: Icons.logout,
-                  onPressed: () =>
-                      ref.read(authProvider.notifier).signOut(),
+                  onPressed: () => ref.read(authProvider.notifier).signOut(),
                   tooltip: 'Sign out',
                 ),
               ],
@@ -150,8 +149,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 children: [
                   TextField(
                     controller: _searchCtrl,
-                    onChanged: (v) =>
-                        setState(() => _searchQuery = v.trim()),
+                    onChanged: (v) => setState(() => _searchQuery = v.trim()),
                     decoration: InputDecoration(
                       hintText: 'Search name, flat, phone…',
                       prefixIcon: const Icon(Icons.search, size: 20),
@@ -167,72 +165,81 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       filled: true,
                       fillColor: AppColors.cardBackground,
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 11),
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide:
-                            const BorderSide(color: AppColors.borderColor),
+                        borderSide: const BorderSide(
+                          color: AppColors.borderColor,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide:
-                            const BorderSide(color: AppColors.borderColor),
+                        borderSide: const BorderSide(
+                          color: AppColors.borderColor,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
-                            color: AppColors.primary, width: 1.5),
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
                   if (societies.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Builder(builder: (context) {
-                      final staffSocietyId =
-                          role is StaffRole ? role.societyId : null;
-                      if (staffSocietyId != null) {
-                        // Staff with an assigned society: show only their chip,
-                        // no "All Societies" option.
-                        final assigned = societies
-                            .where((s) => s.id == staffSocietyId)
-                            .toList();
-                        if (assigned.isEmpty) return const SizedBox.shrink();
+                    Builder(
+                      builder: (context) {
+                        final staffSocietyId = role is StaffRole
+                            ? role.societyId
+                            : null;
+                        if (staffSocietyId != null) {
+                          // Staff with an assigned society: show only their chip,
+                          // no "All Societies" option.
+                          final assigned = societies
+                              .where((s) => s.id == staffSocietyId)
+                              .toList();
+                          if (assigned.isEmpty) return const SizedBox.shrink();
+                          return SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                HKChip(
+                                  label: assigned.first.name,
+                                  active: true,
+                                  onTap: () {},
+                                ),
+                              ],
+                            ),
+                          );
+                        }
                         return SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
                               HKChip(
-                                label: assigned.first.name,
-                                active: true,
-                                onTap: () {},
+                                label: 'All Societies',
+                                active: _selectedSocietyId == null,
+                                onTap: () =>
+                                    setState(() => _selectedSocietyId = null),
                               ),
+                              for (final s in societies) ...[
+                                const SizedBox(width: 8),
+                                HKChip(
+                                  label: s.name,
+                                  active: _selectedSocietyId == s.id,
+                                  onTap: () =>
+                                      setState(() => _selectedSocietyId = s.id),
+                                ),
+                              ],
                             ],
                           ),
                         );
-                      }
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            HKChip(
-                              label: 'All Societies',
-                              active: _selectedSocietyId == null,
-                              onTap: () =>
-                                  setState(() => _selectedSocietyId = null),
-                            ),
-                            for (final s in societies) ...[
-                              const SizedBox(width: 8),
-                              HKChip(
-                                label: s.name,
-                                active: _selectedSocietyId == s.id,
-                                onTap: () =>
-                                    setState(() => _selectedSocietyId = s.id),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    }),
+                      },
+                    ),
                   ],
                   const SizedBox(height: 16),
                 ],
@@ -245,9 +252,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             loading: () => const SliverFillRemaining(
               child: Center(child: CircularProgressIndicator()),
             ),
-            error: (e, _) => SliverFillRemaining(
-              child: Center(child: Text('Error: $e')),
-            ),
+            error: (e, _) =>
+                SliverFillRemaining(child: Center(child: Text('Error: $e'))),
             data: (customers) {
               final filtered = _applyFilter(customers, role);
               if (filtered.isEmpty) {
@@ -301,7 +307,10 @@ class _RoleBadge extends StatelessWidget {
     if (role == null) return const SizedBox.shrink();
 
     final (label, color) = switch (role!) {
-      OwnerRole() => ('Owner', const Color(0xFFFBBF24)),
+      AdminRole(:final isDeveloper) => (
+        isDeveloper ? 'Developer' : 'Admin',
+        const Color(0xFFFBBF24),
+      ),
       StaffRole() => ('Staff', const Color(0xFF6EE7B7)),
       CustomerRole() => ('Customer', const Color(0xFF93C5FD)),
       UnknownRole() => ('Unknown', const Color(0xFFD1D5DB)),
@@ -336,19 +345,20 @@ class _OverdueBadge extends StatelessWidget {
     return GestureDetector(
       onTap: () => context.push('/reminders'),
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: AppColors.warnAmber.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-              color: AppColors.warnAmber.withValues(alpha: 0.6)),
+          border: Border.all(color: AppColors.warnAmber.withValues(alpha: 0.6)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.warning_amber_rounded,
-                size: 14, color: AppColors.warnAmber),
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 14,
+              color: AppColors.warnAmber,
+            ),
             const SizedBox(width: 4),
             Text(
               '$count',
@@ -439,10 +449,7 @@ class _HomeSummaryCard extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.isNoCustomers,
-    required this.searchQuery,
-  });
+  const _EmptyState({required this.isNoCustomers, required this.searchQuery});
 
   final bool isNoCustomers;
   final String searchQuery;
@@ -466,8 +473,8 @@ class _EmptyState extends StatelessWidget {
               isSearching
                   ? 'No results for "$searchQuery"'
                   : isNoCustomers
-                      ? 'No customers yet'
-                      : 'No customers in this society',
+                  ? 'No customers yet'
+                  : 'No customers in this society',
               style: const TextStyle(
                 color: AppColors.textSub,
                 fontSize: 15,
@@ -478,8 +485,7 @@ class _EmptyState extends StatelessWidget {
               const SizedBox(height: 8),
               const Text(
                 'Tap "Add Customer" to get started',
-                style: TextStyle(
-                    color: AppColors.textMuted, fontSize: 13),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
             ],

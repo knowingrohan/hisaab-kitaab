@@ -3,10 +3,19 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     hide AuthState, GoTrueClient;
-import 'package:supabase_flutter/supabase_flutter.dart' as supa
+import 'package:supabase_flutter/supabase_flutter.dart'
+    as supa
     show SupabaseClient;
 
 import 'package:hisaab_kitaab/core/auth/user_role.dart';
+import 'package:hisaab_kitaab/core/supabase/supabase_tables.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
+
+enum LoginChannel { whatsapp, sms }
+
+class InvalidPhoneException implements Exception {
+  const InvalidPhoneException();
+}
 
 sealed class HKAuthState {
   const HKAuthState();
@@ -58,16 +67,27 @@ class AuthNotifier extends StateNotifier<HKAuthState> {
     });
   }
 
-  Future<void> signInWithGoogle() async {
-    state = const HKAuthLoading();
-    try {
-      await _client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: 'io.supabase.hisaabkitaab://login-callback',
-      );
-    } catch (e) {
-      state = HKAuthError(e.toString());
-    }
+  /// Asks the backend to send a code, then starts Supabase phone auth.
+  /// The RPC silently ignores unregistered numbers, so success does not mean
+  /// a code was sent. Throws [InvalidPhoneException] before any network call.
+  Future<void> requestCode(String phone, LoginChannel channel) async {
+    final normalized = normalizeIndianPhone(phone);
+    if (normalized == null) throw const InvalidPhoneException();
+    await _client.rpc(
+      SupabaseRpc.requestLoginCode,
+      params: {'p_phone': normalized, 'p_channel': channel.name},
+    );
+    await _client.auth.signInWithOtp(phone: '+$normalized');
+  }
+
+  Future<void> verifyCode(String phone, String code) async {
+    final normalized = normalizeIndianPhone(phone);
+    if (normalized == null) throw const InvalidPhoneException();
+    await _client.auth.verifyOTP(
+      type: OtpType.sms,
+      phone: '+$normalized',
+      token: code,
+    );
   }
 
   Future<void> signOut() async {
@@ -77,8 +97,7 @@ class AuthNotifier extends StateNotifier<HKAuthState> {
 
   Future<void> _resolveRole(User user) async {
     try {
-      final roleStr =
-          await _client.rpc('get_my_role') as String;
+      final roleStr = await _client.rpc(SupabaseRpc.getMyRole) as String;
 
       final role = await _buildRole(roleStr, user);
       if (mounted) state = HKAuthAuthenticated(user: user, role: role);
@@ -88,28 +107,14 @@ class AuthNotifier extends StateNotifier<HKAuthState> {
   }
 
   Future<UserRole> _buildRole(String roleStr, User user) async {
-    switch (roleStr) {
-      case 'owner':
-        return const OwnerRole();
-      case 'staff':
-        final data = await _client
-            .from('staff')
-            .select('permissions, society_id')
-            .eq('user_id', user.id)
-            .single();
-        final raw = data['permissions'] as Map<String, dynamic>;
-        final perms = raw.map((k, v) => MapEntry(k, v == true));
-        return StaffRole(perms, societyId: data['society_id'] as String?);
-      case 'customer':
-        final data = await _client
-            .from('customers')
-            .select('id')
-            .eq('user_id', user.id)
-            .single();
-        return CustomerRole(data['id'] as String);
-      default:
-        return const UnknownRole();
-    }
+    final staffRow = roleStr == 'staff'
+        ? await _client
+              .from(SupabaseTables.staff)
+              .select('permissions, society_id')
+              .eq('user_id', user.id)
+              .maybeSingle()
+        : null;
+    return roleFromRpc(roleStr, staffRow: staffRow);
   }
 
   @override
@@ -119,8 +124,7 @@ class AuthNotifier extends StateNotifier<HKAuthState> {
   }
 }
 
-final authProvider =
-    StateNotifierProvider<AuthNotifier, HKAuthState>((ref) {
+final authProvider = StateNotifierProvider<AuthNotifier, HKAuthState>((ref) {
   return AuthNotifier();
 });
 

@@ -10,4 +10,5 @@ abstract final class SupabaseTables {
 
 abstract final class SupabaseRpc {
   static const getMyRole = 'get_my_role';
+  static const requestLoginCode = 'request_login_code';
 }

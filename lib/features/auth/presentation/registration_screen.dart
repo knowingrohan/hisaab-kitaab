@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/auth/user_role.dart';
@@ -71,8 +72,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     if (_checkedPending) return;
     _checkedPending = true;
 
-    final isPending =
-        await ref.read(customerRepositoryProvider).isPendingRegistration();
+    final isPending = await ref
+        .read(customerRepositoryProvider)
+        .isPendingRegistration();
     if (isPending && mounted) {
       setState(() => _state = const _RegSuccess());
     }
@@ -81,15 +83,17 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_selectedSocietyId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a society')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please select a society')));
       return;
     }
 
     setState(() => _state = const _RegLoading());
     try {
-      await ref.read(customerRepositoryProvider).selfRegister(
+      await ref
+          .read(customerRepositoryProvider)
+          .selfRegister(
             name: _nameCtrl.text.trim(),
             phone: _phoneCtrl.text.trim(),
             societyId: _selectedSocietyId!,
@@ -145,11 +149,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   // ── Pre-auth: prompt user to sign in first ────────────────────────────────
 
-  Widget _buildPreAuth(
-    BuildContext context,
-    WidgetRef ref,
-    HKAuthState auth,
-  ) {
+  Widget _buildPreAuth(BuildContext context, WidgetRef ref, HKAuthState auth) {
     final theme = Theme.of(context);
     final isLoading = auth is HKAuthLoading;
 
@@ -183,7 +183,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Sign in with Google to register as a customer. Your vendor will activate your account.',
+              'Sign in with your phone number to register as a customer. Your vendor will activate your account.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSub,
                 height: 1.5,
@@ -194,10 +194,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: isLoading
-                    ? null
-                    : () =>
-                        ref.read(authProvider.notifier).signInWithGoogle(),
+                onPressed: isLoading ? null : () => context.go('/login'),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   padding: const EdgeInsets.symmetric(vertical: 18),
@@ -216,7 +213,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                       )
                     : const Icon(Icons.login_rounded),
                 label: Text(
-                  isLoading ? 'Signing in…' : 'Continue with Google',
+                  isLoading ? 'Signing in…' : 'Sign in with phone',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -271,8 +268,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               readOnly: true,
               decoration: _inputDecoration(
                 hint: '',
-                suffix: const Icon(Icons.lock_outline_rounded,
-                    size: 18, color: AppColors.textMuted),
+                suffix: const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
               ),
               style: TextStyle(color: AppColors.textSub),
             ),
@@ -301,7 +301,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 final number = (digits.startsWith('91') && digits.length == 12)
                     ? digits.substring(2)
                     : digits;
-                if (number.length != 10) return 'Enter a valid 10-digit mobile number';
+                if (number.length != 10) {
+                  return 'Enter a valid 10-digit mobile number';
+                }
                 if (!RegExp(r'^[6-9]\d{9}$').hasMatch(number)) {
                   return 'Enter a valid Indian mobile number';
                 }
@@ -316,7 +318,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               data: (societies) {
                 if (societies.isEmpty) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                     decoration: BoxDecoration(
                       border: Border.all(color: AppColors.borderColor),
                       borderRadius: BorderRadius.circular(12),
@@ -324,12 +329,19 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.textMuted),
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: AppColors.textMuted,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'No societies set up yet — contact your vendor.',
-                            style: TextStyle(color: AppColors.textSub, fontSize: 13),
+                            style: TextStyle(
+                              color: AppColors.textSub,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ],
@@ -340,13 +352,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   initialValue: _selectedSocietyId,
                   decoration: _inputDecoration(hint: 'Select society'),
                   items: societies
-                      .map((s) => DropdownMenuItem(
-                            value: s.id,
-                            child: Text(s.name),
-                          ))
+                      .map(
+                        (s) =>
+                            DropdownMenuItem(value: s.id, child: Text(s.name)),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _selectedSocietyId = v),
-                  validator: (v) => v == null ? 'Please select a society' : null,
+                  validator: (v) =>
+                      v == null ? 'Please select a society' : null,
                 );
               },
               loading: () => const LinearProgressIndicator(),
@@ -363,8 +376,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               controller: _flatCtrl,
               textCapitalization: TextCapitalization.characters,
               decoration: _inputDecoration(hint: 'e.g. B-204'),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Flat number is required' : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Flat number is required'
+                  : null,
             ),
             const SizedBox(height: 32),
 
@@ -474,16 +488,16 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+        color: AppColors.textPrimary,
+      ),
+    ),
+  );
 }
 
 InputDecoration _inputDecoration({required String hint, Widget? suffix}) =>
