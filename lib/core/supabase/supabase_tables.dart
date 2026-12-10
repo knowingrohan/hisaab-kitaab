@@ -2,6 +2,7 @@ abstract final class SupabaseTables {
   static const appConfig = 'app_config';
   static const societies = 'societies';
   static const staff = 'staff';
+  static const admins = 'admins';
   static const customers = 'customers';
   static const entries = 'entries';
   static const payments = 'payments';

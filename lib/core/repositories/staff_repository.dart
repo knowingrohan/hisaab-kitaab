@@ -9,7 +9,6 @@ class StaffMember with PermissionSet {
     required this.id,
     required this.name,
     required this.phone,
-    required this.email,
     required this.permissions,
     required this.isActive,
     required this.createdAt,
@@ -20,7 +19,6 @@ class StaffMember with PermissionSet {
   final String id;
   final String name;
   final String phone;
-  final String email;
   @override
   final Map<String, bool> permissions;
   final bool isActive;
@@ -34,7 +32,6 @@ class StaffMember with PermissionSet {
       id: json['id'] as String,
       name: json['name'] as String,
       phone: json['phone'] as String,
-      email: json['email'] as String,
       permissions: raw.map((k, v) => MapEntry(k, v == true)),
       isActive: json['is_active'] as bool? ?? true,
       createdAt: DateTime.parse(json['created_at'] as String),
@@ -69,41 +66,34 @@ class StaffRepository {
   Future<void> add({
     required String name,
     required String phone,
-    required String email,
     Map<String, bool>? permissions,
     String? societyId,
   }) async {
     final row = <String, dynamic>{
       'name': name,
       'phone': phone,
-      'email': email,
       'is_active': true,
     };
     if (permissions != null) row['permissions'] = permissions;
     if (societyId != null) row['society_id'] = societyId;
-    // Upsert by email so re-adding a previously deactivated staff member
+    // Upsert by phone so re-adding a previously deactivated staff member
     // reactivates their record instead of hitting the UNIQUE constraint.
-    await _client.from(SupabaseTables.staff).upsert(row, onConflict: 'email');
+    await _client.from(SupabaseTables.staff).upsert(row, onConflict: 'phone');
   }
 
   Future<void> update({
     required String id,
     required String name,
     required String phone,
-    required String email,
     required Map<String, bool> permissions,
     String? societyId,
-    bool clearSociety = false,
   }) async {
     final updates = <String, dynamic>{
       'name': name,
       'phone': phone,
-      'email': email,
       'permissions': permissions,
     };
-    if (clearSociety) {
-      updates['society_id'] = null;
-    } else if (societyId != null) {
+    if (societyId != null) {
       updates['society_id'] = societyId;
     }
     await _client.from(SupabaseTables.staff).update(updates).eq('id', id);

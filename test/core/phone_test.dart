@@ -20,4 +20,7 @@ void main() {
   test('rejects non-Indian', () {
     expect(normalizeIndianPhone('+1 4155550100'), isNull);
   });
+  test('formats normalised number for display', () {
+    expect(formatIndianPhone('919876543210'), '+91 98765 43210');
+  });
 }

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
+import 'package:hisaab_kitaab/core/auth/user_role.dart';
 import 'package:hisaab_kitaab/core/repositories/staff_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
+import 'package:hisaab_kitaab/features/staff/presentation/admins_section.dart';
 import 'package:hisaab_kitaab/features/staff/presentation/widgets/add_edit_staff_sheet.dart';
 import 'package:hisaab_kitaab/shared/widgets/hk_gradient_header.dart';
 
@@ -56,18 +60,25 @@ class StaffSettingsScreen extends ConsumerWidget {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Error: $e')),
               data: (staff) {
-                if (staff.isEmpty) {
-                  return _EmptyState(onAdd: () => _openSheet(context, ref));
-                }
-                return ListView.separated(
+                return ListView(
                   padding: const EdgeInsets.all(16),
-                  itemCount: staff.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) => _StaffCard(
-                    staff: staff[i],
-                    onEdit: () => _openSheet(context, ref, existing: staff[i]),
-                    onRemove: () => _confirmRemove(context, ref, staff[i]),
-                  ),
+                  children: [
+                    if (ref.watch(currentRoleProvider) is AdminRole) ...[
+                      const AdminsSection(),
+                      const SizedBox(height: 20),
+                    ],
+                    if (staff.isEmpty)
+                      _EmptyState(onAdd: () => _openSheet(context, ref))
+                    else
+                      for (final s in staff) ...[
+                        _StaffCard(
+                          staff: s,
+                          onEdit: () => _openSheet(context, ref, existing: s),
+                          onRemove: () => _confirmRemove(context, ref, s),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                  ],
                 );
               },
             ),
@@ -188,21 +199,12 @@ class _StaffCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        staff.phone,
+                        formatIndianPhone(staff.phone),
                         style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.textSub,
                         ),
                       ),
-                      if (staff.email.isNotEmpty)
-                        Text(
-                          staff.email,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textMuted,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
                     ],
                   ),
                 ),
@@ -272,6 +274,7 @@ class _StaffCard extends StatelessWidget {
       'call_customer': 'Call',
       'whatsapp': 'WhatsApp',
       'sms': 'SMS',
+      'send_bills': 'Send Bills',
     };
     return labels[key] ?? key;
   }

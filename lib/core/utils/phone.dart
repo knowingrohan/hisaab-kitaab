@@ -8,3 +8,8 @@ String? normalizeIndianPhone(String raw) {
   if (digits.length == 10) digits = '91$digits';
   return RegExp(r'^91[6-9]\d{9}$').hasMatch(digits) ? digits : null;
 }
+
+/// Formats a normalised 12-digit number as `+91 98765 43210`.
+String formatIndianPhone(String normalized) =>
+    '+${normalized.substring(0, 2)} ${normalized.substring(2, 7)} '
+    '${normalized.substring(7)}';

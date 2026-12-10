@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hisaab_kitaab/core/repositories/society_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/staff_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
 
 const _kPermissions = [
   ('view_entries', 'View Entries', 'Can view customer transaction history'),
@@ -14,6 +15,7 @@ const _kPermissions = [
   ('call_customer', 'Call Customer', 'Can call customers from the app'),
   ('whatsapp', 'WhatsApp', 'Can send WhatsApp messages'),
   ('sms', 'SMS', 'Can send SMS messages'),
+  ('send_bills', 'Can send bills', 'Can send bills to customers'),
 ];
 
 class AddEditStaffSheet extends ConsumerStatefulWidget {
@@ -29,7 +31,6 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
-  late final TextEditingController _emailCtrl;
   late Map<String, bool> _permissions;
   String? _selectedSocietyId;
   bool _saving = false;
@@ -41,8 +42,9 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
     super.initState();
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
-    _phoneCtrl = TextEditingController(text: e?.phone ?? '');
-    _emailCtrl = TextEditingController(text: e?.email ?? '');
+    _phoneCtrl = TextEditingController(
+      text: e == null ? '' : formatIndianPhone(e.phone),
+    );
     _selectedSocietyId = e?.societyId;
     _permissions = e != null
         ? Map<String, bool>.from(e.permissions)
@@ -55,6 +57,7 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
             'call_customer': true,
             'whatsapp': true,
             'sms': false,
+            'send_bills': false,
           };
   }
 
@@ -62,7 +65,6 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
   void dispose() {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
-    _emailCtrl.dispose();
     super.dispose();
   }
 
@@ -71,24 +73,19 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
     setState(() => _saving = true);
     try {
       final repo = ref.read(staffRepositoryProvider);
-      final previousSocietyId = widget.existing?.societyId;
-      final clearSociety = _isEdit && previousSocietyId != null && _selectedSocietyId == null;
 
       if (_isEdit) {
         await repo.update(
           id: widget.existing!.id,
           name: _nameCtrl.text.trim(),
-          phone: _phoneCtrl.text.trim(),
-          email: _emailCtrl.text.trim(),
+          phone: normalizeIndianPhone(_phoneCtrl.text)!,
           permissions: _permissions,
           societyId: _selectedSocietyId,
-          clearSociety: clearSociety,
         );
       } else {
         await repo.add(
           name: _nameCtrl.text.trim(),
-          phone: _phoneCtrl.text.trim(),
-          email: _emailCtrl.text.trim(),
+          phone: normalizeIndianPhone(_phoneCtrl.text)!,
           permissions: _permissions,
           societyId: _selectedSocietyId,
         );
@@ -140,34 +137,14 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
                             (v == null || v.trim().isEmpty) ? 'Name required' : null,
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _field(
-                              controller: _phoneCtrl,
-                              label: 'Phone',
-                              hint: '9876543210',
-                              keyboardType: TextInputType.phone,
-                              validator: (v) => (v == null || v.trim().isEmpty)
-                                  ? 'Phone required'
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _field(
-                              controller: _emailCtrl,
-                              label: 'Email',
-                              hint: 'staff@example.com',
-                              keyboardType: TextInputType.emailAddress,
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'Email required';
-                                if (!v.contains('@')) return 'Invalid email';
-                                return null;
-                              },
-                            ),
-                          ),
-                        ],
+                      _field(
+                        controller: _phoneCtrl,
+                        label: 'Phone',
+                        hint: '9876543210',
+                        keyboardType: TextInputType.phone,
+                        validator: (v) => normalizeIndianPhone(v ?? '') == null
+                            ? 'Enter a 10-digit mobile number'
+                            : null,
                       ),
                       const SizedBox(height: 14),
                       // Society assignment
@@ -176,17 +153,13 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
                       DropdownButtonFormField<String?>(
                         initialValue: _selectedSocietyId,
                         decoration: _inputDecoration('Assigned Society').copyWith(
-                          hintText: 'Select society (optional)',
+                          hintText: 'Select society',
                           prefixIcon: const Icon(
                             Icons.location_city_outlined,
                             color: AppColors.textMuted,
                           ),
                         ),
                         items: [
-                          const DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('No society assigned'),
-                          ),
                           ...societies.map(
                             (s) => DropdownMenuItem<String?>(
                               value: s.id,
@@ -194,6 +167,7 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
                             ),
                           ),
                         ],
+                        validator: (v) => v == null ? 'Choose a society' : null,
                         onChanged: (v) => setState(() => _selectedSocietyId = v),
                       ),
                       const SizedBox(height: 20),
