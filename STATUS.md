@@ -5,8 +5,9 @@ Updated 2026-12-11 03:01 IST. Goal: launch the MVP ledger app for Santhe Fresh
 
 ## Now
 
-- MVP design written, waiting for approval:
-  `docs/superpowers/specs/2026-12-11-mvp-ledger-design.md`.
+- MVP design **approved** (offline entry moved to Phase 2).
+- Build plan (16 tasks): `docs/superpowers/plans/2026-12-11-mvp-ledger.md`, on branch
+  `feat/mvp-ledger` (not pushed). Build mode: subagent-driven. No task started.
 - Design and tracking docs are merged into `main` and pushed to GitHub.
 - Tracking files are now only `STATUS.md` and `DEVLOG.md` (`TODO.md` removed).
 - `skills-lock.json` has an uncommitted change from installing the agent-browser skill.
@@ -18,7 +19,8 @@ Updated 2026-12-11 03:01 IST. Goal: launch the MVP ledger app for Santhe Fresh
 
 ## Next
 
-1. Approve the design, then write the build plan (superpowers:writing-plans).
+1. Start Docker Desktop, `brew install deno`, then build the plan from Task 1 with
+   superpowers:subagent-driven-development on `feat/mvp-ledger`.
 2. Client starts approvals now: Meta business verification + WhatsApp number,
    MSG91 account + DLT registration, Zoho Payments verification (confirm 0.5% UPI
    rate in writing), a domain for the bill page, residents' phone numbers.
