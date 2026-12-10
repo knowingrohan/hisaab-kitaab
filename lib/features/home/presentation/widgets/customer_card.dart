@@ -7,6 +7,7 @@ import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/upi_helper.dart';
 import 'package:hisaab_kitaab/core/utils/whatsapp_helper.dart';
+import 'package:hisaab_kitaab/features/home/ledger_view.dart';
 
 class CustomerCard extends ConsumerWidget {
   const CustomerCard({
@@ -24,13 +25,15 @@ class CustomerCard extends ConsumerWidget {
     if (!hasPhone) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('No phone number saved for this customer')),
+          content: Text('No phone number saved for this customer'),
+        ),
       );
       return;
     }
 
     final config = ref.read(appConfigProvider).valueOrNull;
-    final template = config?.whatsappTemplate ??
+    final template =
+        config?.whatsappTemplate ??
         'Namaste {customer_name}! Aapka pressing ka bill {amount} ho gaya hai. '
             'Kripya payment kar dein. - {business_name}';
     final businessName = config?.businessName ?? 'My Press Shop';
@@ -55,16 +58,21 @@ class CustomerCard extends ConsumerWidget {
     );
 
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open WhatsApp')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp')));
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isOverdue = customer.balance >= alertThreshold;
-    final isSettled = customer.balance <= 0;
+    final isOverdue =
+        customer.balance > 0 && customer.balance >= alertThreshold;
+    final balanceColor = switch (customer.balance) {
+      > 0 => AppColors.gaveRed,
+      < 0 => AppColors.gotGreen,
+      _ => AppColors.textSub,
+    };
 
     return GestureDetector(
       onTap: () => context.push('/customer/${customer.id}'),
@@ -106,6 +114,14 @@ class CustomerCard extends ConsumerWidget {
                             height: 1.2,
                           ),
                         ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Added by ${customer.createdByName ?? 'Unknown'}',
+                          style: const TextStyle(
+                            color: AppColors.textSub,
+                            fontSize: 12,
+                          ),
+                        ),
                         if (customer.societyName.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           Text(
@@ -125,18 +141,27 @@ class CustomerCard extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '₹${customer.balance}',
+                        '₹${customer.balance.abs()}',
                         style: TextStyle(
-                          color: isSettled
-                              ? AppColors.gotGreen
-                              : AppColors.gaveRed,
+                          color: balanceColor,
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      _StatusBadge(
-                          isSettled: isSettled, isOverdue: isOverdue),
+                      _Pill(
+                        label: balanceLabel(customer.balance),
+                        bg: balanceColor.withValues(alpha: 0.1),
+                        fg: AppColors.textPrimary,
+                      ),
+                      if (isOverdue) ...[
+                        const SizedBox(height: 4),
+                        const _Pill(
+                          label: 'Overdue',
+                          bg: Color(0xFFFEF3C7),
+                          fg: AppColors.textPrimary,
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -151,9 +176,7 @@ class CustomerCard extends ConsumerWidget {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        _InfoChip(
-                          label: '₹${customer.totalGave} billed',
-                        ),
+                        _InfoChip(label: '₹${customer.totalGave} billed'),
                         if (customer.totalGot > 0)
                           _InfoChip(
                             label: '₹${customer.totalGot} paid',
@@ -172,36 +195,6 @@ class CustomerCard extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.isSettled, required this.isOverdue});
-
-  final bool isSettled;
-  final bool isOverdue;
-
-  @override
-  Widget build(BuildContext context) {
-    if (isSettled) {
-      return _Pill(
-        label: 'SETTLED',
-        bg: AppColors.gotGreenLight,
-        fg: AppColors.gotGreen,
-      );
-    }
-    if (isOverdue) {
-      return const _Pill(
-        label: 'OVERDUE',
-        bg: Color(0xFFFEF3C7),
-        fg: AppColors.warnAmber,
-      );
-    }
-    return const _Pill(
-      label: 'DUE',
-      bg: AppColors.gaveRedLight,
-      fg: AppColors.gaveRed,
     );
   }
 }

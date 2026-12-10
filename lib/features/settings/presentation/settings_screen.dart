@@ -770,8 +770,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () async {
                           final customers = await ref
                               .read(customerRepositoryProvider)
-                              .watchAllWithBalance()
-                              .first;
+                              .getAllWithBalance();
                           if (customers.isEmpty && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(

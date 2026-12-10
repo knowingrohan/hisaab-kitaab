@@ -4,6 +4,7 @@ abstract final class SupabaseTables {
   static const staff = 'staff';
   static const admins = 'admins';
   static const customers = 'customers';
+  static const customerBalances = 'customer_balances';
   static const entries = 'entries';
   static const payments = 'payments';
   static const entryEdits = 'entry_edits';

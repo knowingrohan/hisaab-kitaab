@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hisaab_kitaab/core/repositories/entry_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
-import 'package:hisaab_kitaab/shared/services/whatsapp_notification_service.dart';
 import 'package:intl/intl.dart';
 
 /// Modal bottom sheet for logging an entry (bill) for a customer.
@@ -31,6 +28,7 @@ class AddItemsSheet extends ConsumerStatefulWidget {
 class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
   final _amountCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
+  final _noteFocus = FocusNode();
   late DateTime _selectedDate;
   bool _saving = false;
 
@@ -44,6 +42,7 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
   void dispose() {
     _amountCtrl.dispose();
     _descCtrl.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -67,8 +66,6 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
     }
 
     setState(() => _saving = true);
-    // Capture before any await — context must not be used across async gaps.
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final repo = ref.read(entryRepositoryProvider);
       if (widget.existingEntryId != null) {
@@ -81,15 +78,6 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
         description: _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
       );
       if (mounted) Navigator.of(context).pop();
-      unawaited(
-        sendTransactionNotification(
-          messenger: messenger,
-          customerId: widget.customerId,
-          transactionType: 'entry',
-          amount: amount,
-          date: _selectedDate,
-        ),
-      );
     } on Exception catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -264,6 +252,8 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
                   child: TextField(
                     controller: _amountCtrl,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => _noteFocus.requestFocus(),
                     autofocus: true,
                     onChanged: (_) => setState(() {}),
                     style: theme.textTheme.displaySmall?.copyWith(
@@ -300,7 +290,8 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
           const SizedBox(height: 8),
           TextField(
             controller: _descCtrl,
-            maxLines: 2,
+            focusNode: _noteFocus,
+            keyboardType: TextInputType.text,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               hintText: 'e.g. Shirts 5, Pants 2, Bedsheet 1',

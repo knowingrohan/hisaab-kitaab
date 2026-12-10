@@ -48,14 +48,39 @@ class CustomerWithBalance {
     required this.balance,
     required this.totalGave,
     required this.totalGot,
+    this.lastActivity,
+    this.createdByName,
   });
 
   final Customer customer;
 
-  /// Positive = customer owes money. Negative = overpaid (rare).
+  /// Positive = customer owes money. Negative = customer paid in advance.
   final int balance;
   final int totalGave;
   final int totalGot;
+  final DateTime? lastActivity;
+  final String? createdByName;
+
+  factory CustomerWithBalance.fromBalanceRow(Map<String, dynamic> row) {
+    final activity = row['last_activity'] as String?;
+    return CustomerWithBalance(
+      customer: Customer(
+        id: row['customer_id'] as String,
+        name: row['name'] as String,
+        flatNumber: row['flat_number'] as String,
+        societyId: row['society_id'] as String,
+        societyName: row['society_name'] as String,
+        phone: row['phone'] as String?,
+        isActive: true,
+        createdAt: DateTime.parse(row['created_at'] as String),
+      ),
+      balance: row['balance'] as int,
+      totalGave: row['total_gave'] as int,
+      totalGot: row['total_got'] as int,
+      lastActivity: activity == null ? null : DateTime.parse(activity),
+      createdByName: row['created_by_name'] as String?,
+    );
+  }
 
   String get id => customer.id;
   String get name => customer.name;

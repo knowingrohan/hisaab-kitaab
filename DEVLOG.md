@@ -244,6 +244,7 @@ All 9 items built in a single session:
 
 | Date | Session | What was built | Status after |
 |------|---------|----------------|-------------|
+| 2026-12-11 04:48 | 18 | Implemented MVP ledger Task 7 on `feat/mvp-ledger`: ledger totals, filters and sorting, resident attribution, realtime reads from `customer_balances`, keyboard focus for notes, and removal of automatic WhatsApp on entry/payment saves. Local Supabase pgTAP passed 69 tests. | Task 8 is next |
 | 2026-12-11 | 17 | Design approved; offline entry moved to Phase 2; 16-task build plan `docs/superpowers/plans/2026-12-11-mvp-ledger.md` on branch `feat/mvp-ledger` | Plan ready, build not started |
 | 2026-03-30 | 1 | M0 — Flutter scaffold, Drift DB (7 tables + seed), go_router + bottom nav, M3 theme, all placeholder screens | M0 ✅ |
 | 2026-03-30 | 2 | M1 — All DAO streams, manual Riverpod providers, HomeScreen, CustomerCard, AddCustomerSheet, AddEntryScreen + AddItemsSheet modal, CustomerDetailScreen, RecordPaymentScreen, SettingsScreen | M1 ✅ |

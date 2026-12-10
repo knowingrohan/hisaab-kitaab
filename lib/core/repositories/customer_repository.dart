@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:async/async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,70 +12,61 @@ class CustomerRepository {
   const CustomerRepository(this._client);
   final SupabaseClient _client;
 
+  static int _ledgerSubscriptionId = 0;
+
   Stream<List<CustomerWithBalance>> watchAllWithBalance() {
-    final customersStream =
-        _client.from(SupabaseTables.customers).stream(primaryKey: ['id']);
-    final entriesStream =
-        _client.from(SupabaseTables.entries).stream(primaryKey: ['id']);
-    final paymentsStream =
-        _client.from(SupabaseTables.payments).stream(primaryKey: ['id']);
-    return StreamGroup.merge([customersStream, entriesStream, paymentsStream])
-        .asyncMap((_) => _computeAllBalances());
-  }
-
-  Future<List<CustomerWithBalance>> _computeAllBalances() async {
-    final rows = await _client
-        .from(SupabaseTables.customers)
-        .select()
-        .order('name');
-
-    final customers = (rows as List)
-        .where((r) => r['is_active'] == true)
-        .map((r) => Customer.fromJson({...r as Map<String, dynamic>, 'societies': null}))
-        .toList();
-
-    if (customers.isEmpty) return <CustomerWithBalance>[];
-
-    final ids = customers.map((c) => c.id).toList();
-
-    final entries = await _client
-        .from(SupabaseTables.entries)
-        .select('customer_id, total_amount')
-        .inFilter('customer_id', ids);
-
-    final payments = await _client
-        .from(SupabaseTables.payments)
-        .select('customer_id, amount')
-        .inFilter('customer_id', ids);
-
-    final entryTotals = <String, int>{};
-    for (final e in entries as List) {
-      final id = e['customer_id'] as String;
-      entryTotals[id] = (entryTotals[id] ?? 0) + (e['total_amount'] as int);
-    }
-
-    final paymentTotals = <String, int>{};
-    for (final p in payments as List) {
-      final id = p['customer_id'] as String;
-      paymentTotals[id] = (paymentTotals[id] ?? 0) + (p['amount'] as int);
-    }
-
-    return customers.map((c) {
-      final gave = entryTotals[c.id] ?? 0;
-      final got = paymentTotals[c.id] ?? 0;
-      return CustomerWithBalance(
-        customer: c,
-        balance: gave - got,
-        totalGave: gave,
-        totalGot: got,
-      );
-    }).toList();
-  }
-
-  Stream<int> watchTotalOutstanding() {
-    return watchAllWithBalance().map(
-      (list) => list.fold(0, (sum, c) => sum + (c.balance > 0 ? c.balance : 0)),
+    final changes = StreamController<void>();
+    final channel = _client.channel(
+      'ledger-balances-${_ledgerSubscriptionId++}',
     );
+    changes.onListen = () {
+      changes.add(null);
+      for (final table in [
+        SupabaseTables.customers,
+        SupabaseTables.entries,
+        SupabaseTables.payments,
+        SupabaseTables.societies,
+      ]) {
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          callback: (_) {
+            if (!changes.isClosed) changes.add(null);
+          },
+        );
+      }
+      channel.subscribe((status, _) {
+        if (changes.isClosed) return;
+        switch (status) {
+          case RealtimeSubscribeStatus.subscribed:
+            // Reload the view after joining and after reconnecting.
+            changes.add(null);
+          case RealtimeSubscribeStatus.closed:
+          case RealtimeSubscribeStatus.timedOut:
+          case RealtimeSubscribeStatus.channelError:
+            developer.log(
+              'Ledger realtime subscription: $status',
+              name: 'CustomerRepository',
+              level: 900,
+            );
+        }
+      });
+    };
+    changes.onCancel = () async {
+      unawaited(changes.close());
+      await _client.removeChannel(channel);
+    };
+    return changes.stream.asyncMap((_) => getAllWithBalance());
+  }
+
+  Future<List<CustomerWithBalance>> getAllWithBalance() async {
+    final rows = await _client
+        .from(SupabaseTables.customerBalances)
+        .select()
+        .order('name')
+        .order('customer_id');
+    return rows.map(CustomerWithBalance.fromBalanceRow).toList();
   }
 
   Future<CustomerWithBalance?> getWithBalance(String id) async {
@@ -229,10 +223,6 @@ final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
 });
 
 final customersWithBalanceProvider =
-    StreamProvider<List<CustomerWithBalance>>((ref) {
+    StreamProvider.autoDispose<List<CustomerWithBalance>>((ref) {
   return ref.watch(customerRepositoryProvider).watchAllWithBalance();
-});
-
-final totalOutstandingProvider = StreamProvider<int>((ref) {
-  return ref.watch(customerRepositoryProvider).watchTotalOutstanding();
 });

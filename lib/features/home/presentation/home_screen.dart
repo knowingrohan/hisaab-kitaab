@@ -7,6 +7,7 @@ import 'package:hisaab_kitaab/core/auth/user_role.dart';
 import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/features/home/ledger_view.dart';
 import 'package:hisaab_kitaab/features/home/presentation/widgets/add_customer_sheet.dart';
 import 'package:hisaab_kitaab/features/home/presentation/widgets/customer_card.dart';
 import 'package:hisaab_kitaab/features/home/providers/home_providers.dart';
@@ -24,6 +25,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _searchQuery = '';
   String? _selectedSocietyId;
+  LedgerFilter _ledgerFilter = LedgerFilter.all;
+  LedgerSort _ledgerSort = LedgerSort.recent;
   final _searchCtrl = TextEditingController();
 
   @override
@@ -32,30 +35,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
-  List<CustomerWithBalance> _applyFilter(
-    List<CustomerWithBalance> all,
+  List<CustomerWithBalance> _customersInSociety(
+    List<CustomerWithBalance> customers,
     UserRole? role,
   ) {
-    var list = all;
-    // Staff with an assigned society always see only their society's customers.
-    final staffSocietyId = role is StaffRole ? role.societyId : null;
-    if (staffSocietyId != null) {
-      list = list.where((c) => c.societyId == staffSocietyId).toList();
-    } else if (_selectedSocietyId != null) {
-      list = list.where((c) => c.societyId == _selectedSocietyId).toList();
-    }
-    if (_searchQuery.isNotEmpty) {
-      final q = _searchQuery.toLowerCase();
-      list = list
-          .where(
-            (c) =>
-                c.name.toLowerCase().contains(q) ||
-                c.flatNumber.toLowerCase().contains(q) ||
-                (c.phone != null && c.phone!.toLowerCase().contains(q)),
-          )
-          .toList();
-    }
-    return list;
+    final societyId = role is StaffRole ? role.societyId : _selectedSocietyId;
+    if (role is StaffRole && societyId == null) return const [];
+    if (societyId == null) return customers;
+    return customers
+        .where((customer) => customer.societyId == societyId)
+        .toList();
   }
 
   void _showAddCustomer() {
@@ -80,15 +69,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final config = ref.watch(appConfigProvider).valueOrNull;
     final customersAsync = ref.watch(customersWithBalanceProvider);
-    final totalOutstanding =
-        ref.watch(totalOutstandingProvider).valueOrNull ?? 0;
     final societies = ref.watch(societiesProvider).valueOrNull ?? [];
     final alertThreshold = ref.watch(alertThresholdProvider);
     final overdueCount = ref.watch(overdueCountProvider);
     final role = ref.watch(currentRoleProvider);
 
     final businessName = config?.businessName ?? 'Santhe Ledger';
-    final customerCount = customersAsync.valueOrNull?.length ?? 0;
+    final customersInSociety = _customersInSociety(
+      customersAsync.valueOrNull ?? const [],
+      role,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -133,10 +123,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   tooltip: 'Sign out',
                 ),
               ],
-              bottom: _HomeSummaryCard(
-                totalOutstanding: totalOutstanding,
-                customerCount: customerCount,
-              ),
+              bottom: customersAsync.hasValue
+                  ? _HomeSummaryCard(totals: ledgerTotals(customersInSociety))
+                  : null,
             ),
           ),
 
@@ -188,6 +177,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  _LedgerControls(
+                    filter: _ledgerFilter,
+                    sort: _ledgerSort,
+                    onFilterChanged: (value) =>
+                        setState(() => _ledgerFilter = value),
+                    onSortChanged: (value) =>
+                        setState(() => _ledgerSort = value),
                   ),
                   if (societies.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -255,11 +253,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             error: (e, _) =>
                 SliverFillRemaining(child: Center(child: Text('Error: $e'))),
             data: (customers) {
-              final filtered = _applyFilter(customers, role);
+              final filtered = applyLedgerView(
+                customersInSociety,
+                filter: _ledgerFilter,
+                sort: _ledgerSort,
+                query: _searchQuery,
+              );
               if (filtered.isEmpty) {
                 return SliverFillRemaining(
                   child: _EmptyState(
                     isNoCustomers: customers.isEmpty,
+                    hasCustomersInSociety: customersInSociety.isNotEmpty,
                     searchQuery: _searchQuery,
                   ),
                 );
@@ -271,6 +275,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   separatorBuilder: (context, index) =>
                       const SizedBox(height: 10),
                   itemBuilder: (_, i) => CustomerCard(
+                    key: ValueKey(filtered[i].id),
                     customer: filtered[i],
                     alertThreshold: alertThreshold,
                   ),
@@ -375,72 +380,105 @@ class _OverdueBadge extends StatelessWidget {
   }
 }
 
-class _HomeSummaryCard extends StatelessWidget {
-  const _HomeSummaryCard({
-    required this.totalOutstanding,
-    required this.customerCount,
+class _LedgerControls extends StatelessWidget {
+  const _LedgerControls({
+    required this.filter,
+    required this.sort,
+    required this.onFilterChanged,
+    required this.onSortChanged,
   });
 
-  final int totalOutstanding;
-  final int customerCount;
+  final LedgerFilter filter;
+  final LedgerSort sort;
+  final ValueChanged<LedgerFilter> onFilterChanged;
+  final ValueChanged<LedgerSort> onSortChanged;
+
+  static const _filterLabels = {
+    LedgerFilter.all: 'All',
+    LedgerFilter.youllGive: "You'll Give",
+    LedgerFilter.youllGet: "You'll Get",
+    LedgerFilter.settled: 'Settled',
+  };
+
+  static const _sortLabels = {
+    LedgerSort.recent: 'Most recent',
+    LedgerSort.highest: 'Highest amount',
+    LedgerSort.least: 'Least amount',
+    LedgerSort.name: 'Name',
+    LedgerSort.oldest: 'Oldest',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final option in _filterLabels.entries)
+                  Semantics(
+                    button: true,
+                    selected: filter == option.key,
+                    child: HKChip(
+                      label: option.value,
+                      active: filter == option.key,
+                      onTap: () => onFilterChanged(option.key),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        PopupMenuButton<LedgerSort>(
+          icon: const Icon(Icons.sort),
+          tooltip: 'Sort by ${_sortLabels[sort]}',
+          initialValue: sort,
+          onSelected: onSortChanged,
+          itemBuilder: (_) => [
+            for (final option in _sortLabels.entries)
+              CheckedPopupMenuItem(
+                value: option.key,
+                checked: sort == option.key,
+                child: Text(option.value),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeSummaryCard extends StatelessWidget {
+  const _HomeSummaryCard({required this.totals});
+
+  final ({int youllGet, int youllGive}) totals;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Total Outstanding',
-                  style: TextStyle(
-                    color: Color(0xFFB0C6FF),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '₹$totalOutstanding',
-                  style: const TextStyle(
-                    color: Color(0xFFFBBF24),
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+            child: _LedgerTotal(
+              label: "You'll Get",
+              amount: totals.youllGet,
+              color: AppColors.gaveRed,
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Customers',
-                style: TextStyle(
-                  color: Color(0xFFB0C6FF),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '$customerCount',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
+          Expanded(
+            child: _LedgerTotal(
+              label: "You'll Give",
+              amount: totals.youllGive,
+              color: AppColors.gotGreen,
+            ),
           ),
         ],
       ),
@@ -448,10 +486,47 @@ class _HomeSummaryCard extends StatelessWidget {
   }
 }
 
+class _LedgerTotal extends StatelessWidget {
+  const _LedgerTotal({
+    required this.label,
+    required this.amount,
+    required this.color,
+  });
+
+  final String label;
+  final int amount;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: textTheme.labelMedium),
+        const SizedBox(height: 2),
+        Text(
+          '₹$amount',
+          style: textTheme.titleLarge?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.isNoCustomers, required this.searchQuery});
+  const _EmptyState({
+    required this.isNoCustomers,
+    required this.hasCustomersInSociety,
+    required this.searchQuery,
+  });
 
   final bool isNoCustomers;
+  final bool hasCustomersInSociety;
   final String searchQuery;
 
   @override
@@ -474,6 +549,8 @@ class _EmptyState extends StatelessWidget {
                   ? 'No results for "$searchQuery"'
                   : isNoCustomers
                   ? 'No customers yet'
+                  : hasCustomersInSociety
+                  ? 'No customers match this balance filter'
                   : 'No customers in this society',
               style: const TextStyle(
                 color: AppColors.textSub,

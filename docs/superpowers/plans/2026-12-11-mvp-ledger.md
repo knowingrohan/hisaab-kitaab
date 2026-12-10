@@ -313,7 +313,7 @@ test/                                            # Flutter tests
   - `({int youllGet, int youllGive}) ledgerTotals(List<CustomerWithBalance> rows)`
   - `String balanceLabel(int balance)` → `"You'll Get"` / `"You'll Give"` / `"Settled"`
 
-- [ ] **Step 1: Write the failing tests.** Use rows with balances 600, −100, 0 and 250; names Zed, Amy, Bob and Cy; last activity on days 3, 1, 2 and 4.
+- [x] **Step 1: Write the failing tests.** Use rows with balances 600, −100, 0 and 250; names Zed, Amy, Bob and Cy; last activity on days 3, 1, 2 and 4.
   - `ledgerTotals` = `(youllGet: 850, youllGive: 100)`.
   - Filter `youllGive` → only the −100 row; `settled` → only 0; `youllGet` → 600 and 250.
   - Sort `highest` → 600, 250, 0, −100.
@@ -324,18 +324,18 @@ test/                                            # Flutter tests
   - Query `"b-2"` matches on flat, case-insensitive.
   - `balanceLabel(-100)` = `"You'll Give"`.
 
-- [ ] **Step 2: Run.** Expected: FAIL.
+- [x] **Step 2: Run.** Expected: FAIL.
 
-- [ ] **Step 3: Implement the UI.**
+- [x] **Step 3: Implement the UI.**
   - The summary card shows You'll Get (red, `#C0392B`) and You'll Give (green, `#16A34A`).
   - Filter chips (`HKChip`) and a sort menu sit under the search box.
   - The customer card shows `balanceLabel` and a second line `Added by <name>`.
   - Remove the `notify-transaction` calls and their imports from the entry and payment screens.
   - Keep the note field a single-line `TextField` with `TextInputType.text` and autofocus after the amount, so "19+1" is two taps.
 
-- [ ] **Step 4: Run** `flutter test` and `flutter analyze`. Expected: PASS.
+- [x] **Step 4: Run** `flutter test` and `flutter analyze`. Expected: PASS.
 
-- [ ] **Step 5: Commit** `feat(app): ledger totals, filters, sort, You'll Give label; stop auto WhatsApp`.
+- [x] **Step 5: Commit** `feat(app): ledger totals, filters, sort, You'll Give label; stop auto WhatsApp`.
 
 ---
 

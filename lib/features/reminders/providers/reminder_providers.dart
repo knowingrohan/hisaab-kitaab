@@ -6,7 +6,7 @@ import 'package:hisaab_kitaab/core/repositories/customer_repository.dart';
 
 /// All customers whose balance >= alert_threshold.
 final overdueCustomersProvider =
-    Provider<AsyncValue<List<CustomerWithBalance>>>((ref) {
+    Provider.autoDispose<AsyncValue<List<CustomerWithBalance>>>((ref) {
   final customersAsync = ref.watch(customersWithBalanceProvider);
   final threshold = ref.watch(alertThresholdProvider);
 
