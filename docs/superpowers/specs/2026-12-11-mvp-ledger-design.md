@@ -13,7 +13,8 @@ bill everyone above a minimum amount in one tap, with an invoice and a payment l
 ## Goals
 
 1. Admin and staff keep the ledger in the Android app.
-2. One tap sends invoice PDF + payment link to every resident at or above the minimum due.
+2. One tap sends invoice PDF + payment link to every resident at or above the minimum due,
+   by WhatsApp, with SMS as the backup.
 3. Paid links update balances by themselves.
 4. Switch from Khatabook starting with each resident's current balance.
 5. Everything the admin needs is in the app.
@@ -21,7 +22,7 @@ bill everyone above a minimum amount in one tap, with an invoice and a payment l
 ## Not in this release
 
 - Resident login, registration, pickup requests (Phase 2). Existing code is hidden, not deleted.
-- Web panel work. It is secondary.
+- Web panel work. It is secondary. The one exception is the public bill page for SMS.
 - Old Khatabook history, cashbook, expenses, suppliers, bills, inventory.
 - Due dates per resident, recycle bin, iOS.
 - Offline entry: the app needs a network **(my call)**.
@@ -42,6 +43,11 @@ bill everyone above a minimum amount in one tap, with an invoice and a payment l
 | Login: Firebase SMS (as in SociIndex) | Per-SMS cost, paid plan, rewires user identity | Rejected |
 | WhatsApp: Meta Cloud API directly | No middleman fee; setup in Meta's screens | **Chosen** |
 | WhatsApp: AiSensy | Easier dashboard, extra subscription | Rejected; replace its code |
+| SMS: backup when WhatsApp fails (MSG91) | Pays for SMS only when needed; needs DLT registration | **Chosen** |
+| SMS: every bill on both channels | More certain to be seen; SMS cost on every bill | Rejected |
+| SMS: Razorpay sends the link itself | No registration; its wording, no login codes | Rejected |
+| SMS provider: Fast2SMS | Smaller minimum recharge | Fallback if MSG91 onboarding stalls |
+| SMS provider: Twilio | About 30 times the per-SMS price | Rejected |
 
 ## Roles
 
@@ -62,7 +68,10 @@ bill everyone above a minimum amount in one tap, with an invoice and a payment l
 ## Login
 
 Supabase phone login with the Send SMS hook: an Edge Function verifies the hook
-signature and sends the code with a Meta authentication template. No SMS fallback.
+signature and sends the code with a Meta authentication template. The login screen also
+has **Send code by SMS** (MSG91). The builder must confirm how the hook learns which
+button was tapped. Codes go only to numbers that have a role, with a resend limit, so
+strangers cannot run up message costs **(my call)**.
 Add a test number with a fixed code for development **(my call)**.
 
 ## Ledger
@@ -118,7 +127,8 @@ Overdue · minimum due ₹[200]
 - Also a send button on each resident.
 - Admin can send to all societies; permitted staff to their own **(my call)**.
 - Residents billed in the last 24 hours are skipped **(my call)**.
-- Afterwards show sent, failed (with reason) and skipped. Retry resends failures only.
+- Afterwards show sent by WhatsApp, sent by SMS, failed (with reason) and skipped.
+  Retry resends failures only.
 
 For each resident the server:
 
@@ -132,6 +142,21 @@ For each resident the server:
 
 The send function checks the caller's role and society. Rate limits must not
 silently drop residents.
+
+## SMS backup
+
+- Used when WhatsApp rejects a bill, at once or later. Late failures arrive through
+  Meta's message-status webhook (an Edge Function that verifies Meta's signature).
+- A delivered but unread WhatsApp message does not trigger SMS **(my call)**.
+- At most one SMS per resident per bill, even if the webhook repeats.
+- SMS cannot carry the PDF. It carries the amount and one link to a **bill page** on a
+  Santhe Fresh domain: amount, entries, PDF download and a Pay button (the Razorpay
+  link) **(my call)**.
+- The bill page is a small page in the existing Next.js app. It needs no login, uses a
+  long random token, and shows that one bill only. It stops offering payment once the
+  link is paid or cancelled.
+- The link's fixed part is whitelisted on DLT (dynamic URLs must end in `?`). Operators
+  block SMS with unregistered links or wording.
 
 ## Payment confirmation
 
@@ -147,7 +172,8 @@ silently drop residents.
 - Network permission in the release manifest; release signing key (back it up).
 - Signed APK shared directly with admin and staff; Play Store later **(my call)**.
 - Restore the paused Supabase project, or create a new one in Mumbai.
-- Tests for balances, import, webhook repeats, and society access rules.
+- Tests for balances, import, webhook repeats, SMS backup sending once, and society
+  access rules.
 
 ## Switch-over
 
@@ -167,6 +193,10 @@ app's import in the meantime **(my call)**.
 - Meta business verification, and a phone number not currently used on WhatsApp.
 - Approval of two templates: login code, and bill with PDF and link.
 - Razorpay live-account verification (money goes to Santhe Fresh).
+- MSG91 account, and DLT registration on one operator portal: business documents, a
+  yearly fee (about ₹5,900 per a provider's guide; check on the portal), a sender
+  name, templates for login code and bill, and the link whitelisted.
+- A domain for the bill page.
 - Phone numbers for residents: anyone without one cannot be billed by WhatsApp.
 - The list of societies and staff phone numbers.
 
