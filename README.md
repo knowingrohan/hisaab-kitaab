@@ -445,7 +445,7 @@ All data lives in Supabase (PostgreSQL). Schema is in `supabase/migrations/`. Ro
 ## Reference
 
 - **Full dev history & architecture decisions:** `DEVLOG.md`
-- **Implementation roadmap:** `TODO.md`
+- **Current status and next steps:** `STATUS.md`
 - **Design tokens:** `lib/core/theme/app_colors.dart`
 - **Supabase schema:** `supabase/migrations/`
 - **Seed data:** `supabase/seed.sql`

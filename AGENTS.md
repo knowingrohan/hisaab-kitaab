@@ -123,12 +123,8 @@ SUPABASE_ANON_KEY=your-anon-key
 
 ## Development Status
 
-**Active redesign — see `TODO.md` for full phase list.**
-
-- **Phase 12 ✅** Supabase schema + RLS + seed data
-- **Phase 13 🔲** Flutter: replace Drift with Supabase (NEXT)
-- **Phases 1–11 🔲** Flutter UI redesign (after Phase 13)
-- **Phase 14 🔲** Next.js web admin panel
+Read `STATUS.md` for where the project is and what comes next; history is in `DEVLOG.md`.
+Update both at the end of every session (see the Session End section in `CLAUDE.md`).
 
 ## Important Conventions
 
