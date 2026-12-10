@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(11);
 
 insert into staff (name, phone, is_active) values
   ('Staff A', '919999900041', true), ('Gone', '919999900042', false)
