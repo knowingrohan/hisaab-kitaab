@@ -5,8 +5,7 @@ Items marked **(my call)** were not discussed; change any of them.
 
 ## Why
 
-Santhe Fresh keeps its laundry accounts in Khatabook (99+ residents named by flat,
-about ₹1,95,649 to collect, ₹2,111 held as advance, hundreds of entries a month).
+Santhe Fresh keeps its laundry accounts in Khatabook (99+ residents named by flat,hundreds of entries a month).
 The client asked for their own **mobile app** to keep that ledger and collect dues:
 bill everyone above a minimum amount in one tap, with an invoice and a payment link.
 
@@ -25,7 +24,9 @@ bill everyone above a minimum amount in one tap, with an invoice and a payment l
 - Web panel work. It is secondary. The one exception is the public bill page for SMS.
 - Old Khatabook history, cashbook, expenses, suppliers, bills, inventory.
 - Due dates per resident, recycle bin, iOS.
-- Offline entry: the app needs a network **(my call)**.
+- Offline entry (Phase 2): the app needs a network. Planned approach: an offline queue
+  for new entries and payments only, with an ID made on the phone that the database
+  refuses to store twice, and a "pending" mark until the upload.
 
 ## Must not happen
 
