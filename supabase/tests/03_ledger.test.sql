@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(25);
 
 -- Fixtures (as postgres): c1 in society 1, c2 in society 1 (payment only), c3 in society 2.
 insert into auth.users (instance_id, id, aud, role) values
@@ -42,6 +42,7 @@ select tests.reset_role();
 select tests.as_user('919999900011'); select is(get_my_role(), 'staff', 'staff A linked');
 select is((select count(*) from customer_balances where society_id <> '10000000-0000-0000-0000-000000000001'), 0::bigint,
   'staff A view shows only society 1');
+select cmp_ok((select count(*) from customer_balances), '>', 0::bigint, 'staff A view returns society-1 customers');
 select is((select count(*) from ledger_report(current_date - 30, current_date)
   where customer_id = '30000000-0000-0000-0000-000000000003'), 0::bigint,
   'staff A report shows only society 1');
@@ -64,6 +65,44 @@ select tests.reset_role();
 select is((select created_by_name || '/' || phone from customers where id = '30000000-0000-0000-0000-000000000009'),
   (select name from staff where phone = '919999900011') || '/919876543210',
   'created_by_name from staff, phone normalised');
+
+-- Staff cannot forge provenance (as staff A, society-1 customer).
+select tests.as_user('919999900011');
+select throws_ok($$insert into payments (customer_id, created_by, amount, source, payment_date)
+  values ('30000000-0000-0000-0000-000000000001', auth.uid(), 10, 'gateway', current_date)$$,
+  '42501', null, 'staff cannot insert gateway-source payment');
+select throws_ok($$insert into payments (customer_id, created_by, amount, is_opening, payment_date)
+  values ('30000000-0000-0000-0000-000000000001', auth.uid(), 10, true, current_date)$$,
+  '42501', null, 'staff cannot insert opening payment');
+select throws_ok($$insert into payments (customer_id, created_by, amount, gateway_payment_id, payment_date)
+  values ('30000000-0000-0000-0000-000000000001', auth.uid(), 10, 'x', current_date)$$,
+  '42501', null, 'staff cannot set gateway_payment_id');
+select lives_ok($$insert into payments (customer_id, created_by, amount, payment_date)
+  values ('30000000-0000-0000-0000-000000000001', auth.uid(), 10, current_date)$$,
+  'normal staff payment succeeds');
+select throws_ok($$insert into entries (customer_id, created_by, total_amount, is_opening, entry_date)
+  values ('30000000-0000-0000-0000-000000000001', auth.uid(), 10, true, current_date)$$,
+  '42501', null, 'staff cannot insert opening entry');
+select throws_ok($$update payments set source = 'opening'
+  where customer_id = '30000000-0000-0000-0000-000000000001' and created_by = auth.uid()$$,
+  '42501', null, 'staff cannot flip own payment to opening source');
+select tests.reset_role();
+
+-- created_by cannot be supplied or rewritten by the client.
+create temp table staff_a as select user_id from staff where phone = '919999900011';
+grant select on staff_a to authenticated;
+select tests.as_user('919999900011');
+insert into customers (id, name, flat_number, society_id, created_by)
+  values ('30000000-0000-0000-0000-000000000008', 'Forge', 'T-8', '10000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001');
+select is((select created_by from customers where id = '30000000-0000-0000-0000-000000000008'),
+  (select user_id from staff_a), 'created_by forced to caller on insert');
+select tests.reset_role();
+update customers set created_by = 'aaaaaaaa-0000-0000-0000-000000000001', created_by_name = 'x'
+  where id = '30000000-0000-0000-0000-000000000008';
+select is((select created_by from customers where id = '30000000-0000-0000-0000-000000000008'),
+  (select user_id from staff_a), 'created_by kept on update');
+select is((select created_by_name from customers where id = '30000000-0000-0000-0000-000000000008'),
+  (select name from staff where phone = '919999900011'), 'created_by_name kept on update');
 
 select * from finish();
 rollback;
