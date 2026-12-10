@@ -45,9 +45,15 @@ bill everyone above a minimum amount in one tap, with an invoice and a payment l
 | WhatsApp: AiSensy | Easier dashboard, extra subscription | Rejected; replace its code |
 | SMS: backup when WhatsApp fails (MSG91) | Pays for SMS only when needed; needs DLT registration | **Chosen** |
 | SMS: every bill on both channels | More certain to be seen; SMS cost on every bill | Rejected |
-| SMS: Razorpay sends the link itself | No registration; its wording, no login codes | Rejected |
+| SMS: gateway sends the link itself | No registration; its wording, no login codes | Rejected |
 | SMS provider: Fast2SMS | Smaller minimum recharge | Fallback if MSG91 onboarding stalls |
 | SMS provider: Twilio | About 30 times the per-SMS price | Rejected |
+| Gateway: Zoho Payments | UPI from 0.5% + GST, cards 2% | **Chosen** |
+| Gateway: Razorpay | 2% + GST on everything; current code uses it | Rejected; replace its code |
+| Gateway: Cashfree | Free up to ₹20 lakh until 31 Mar 2027, then 1.95% | Rejected |
+| Gateway: PhonePe, PayU | About 2% | Rejected |
+| Gateway: JusPay | Routes between gateways; fees still apply | Rejected |
+| Plain UPI link, no gateway | No fee; staff mark every payment by hand | Rejected |
 
 ## Roles
 
@@ -133,7 +139,7 @@ Overdue · minimum due ₹[200]
 For each resident the server:
 
 1. Works out the balance from the database, never from the app.
-2. Cancels any earlier open payment link, then creates a Razorpay link for the
+2. Cancels any earlier open payment link, then creates a Zoho Payments link for the
    **full balance** (no part payment, **my call**) with a unique reference.
 3. Builds the invoice PDF: business, society, flat, entries since the balance was
    last zero or below with running balance, amount due **(my call)**.
@@ -150,7 +156,7 @@ silently drop residents.
 - A delivered but unread WhatsApp message does not trigger SMS **(my call)**.
 - At most one SMS per resident per bill, even if the webhook repeats.
 - SMS cannot carry the PDF. It carries the amount and one link to a **bill page** on a
-  Santhe Fresh domain: amount, entries, PDF download and a Pay button (the Razorpay
+  Santhe Fresh domain: amount, entries, PDF download and a Pay button (the Zoho Payments
   link) **(my call)**.
 - The bill page is a small page in the existing Next.js app. It needs no login, uses a
   long random token, and shows that one bill only. It stops offering payment once the
@@ -160,9 +166,10 @@ silently drop residents.
 
 ## Payment confirmation
 
-- Razorpay webhook as a Supabase Edge Function, so payments do not depend on the
-  web panel **(my call)**. It replaces the Next.js route.
-- Verify the signature; one Razorpay payment ID can create only one payment row.
+- Zoho Payments webhook as a Supabase Edge Function, so payments do not depend on the
+  web panel **(my call)**. It replaces the Razorpay route in Next.js and the Razorpay
+  code in `notify-transaction`.
+- Verify the signature; one gateway payment ID can create only one payment row.
 - The payment is recorded as online with no staff author.
 - When staff record a cash payment, cancel that resident's open link. A link paid
   anyway still records, leaving an advance ("You'll Give").
@@ -177,7 +184,7 @@ silently drop residents.
 
 ## Switch-over
 
-1. Test with a few made-up residents and Razorpay test keys.
+1. Test with a few made-up residents and Zoho Payments test mode.
 2. On the chosen day, stop writing in Khatabook, export, import.
 3. Check app totals equal Khatabook's You'll Get and You'll Give.
 4. Keep Khatabook read-only for old history.
@@ -192,7 +199,9 @@ app's import in the meantime **(my call)**.
 
 - Meta business verification, and a phone number not currently used on WhatsApp.
 - Approval of two templates: login code, and bill with PDF and link.
-- Razorpay live-account verification (money goes to Santhe Fresh).
+- Zoho Payments account verification (money goes to Santhe Fresh). Get the 0.5% UPI
+  rate confirmed in writing for a laundry business, and ask whether the reported new
+  0.4% UPI charge on payments above ₹2,000 is added on top.
 - MSG91 account, and DLT registration on one operator portal: business documents, a
   yearly fee (about ₹5,900 per a provider's guide; check on the portal), a sender
   name, templates for login code and bill, and the link whitelisted.
