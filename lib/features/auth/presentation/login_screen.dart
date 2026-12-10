@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/phone.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 const _resendDelaySeconds = 30;
 const _smsHintDelaySeconds = 60;
@@ -43,11 +45,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
-  String _messageFor(Object e) => e is InvalidPhoneException
-      ? 'Enter a 10-digit mobile number'
-      : 'Something went wrong: ${e.toString().replaceFirst('Exception: ', '')}';
+  String _messageFor(Object e) => switch (e) {
+        InvalidPhoneException() => 'Enter a 10-digit mobile number',
+        AuthException(:final message) => message,
+        _ => 'Something went wrong. Check your connection and try again.',
+      };
+
+  void _changeNumber() {
+    _ticker?.cancel();
+    _codeCtrl.clear();
+    setState(() {
+      _codeSent = false;
+      _error = null;
+    });
+  }
 
   Future<void> _send(LoginChannel channel) async {
+    if (_busy) return;
     if (normalizeIndianPhone(_phoneCtrl.text) == null) {
       setState(() => _error = _messageFor(const InvalidPhoneException()));
       return;
@@ -71,6 +85,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _verify() async {
+    if (_busy) return;
     setState(() {
       _error = null;
       _busy = true;
@@ -135,8 +150,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   prefix: '+91 ',
                   maxLength: 15,
                   enabled: !_busy,
+                  readOnly: _codeSent,
                   keyboardType: TextInputType.phone,
+                  formatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+                  ],
                 ),
+                if (_codeSent)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: _busy ? null : _changeNumber,
+                      style:
+                          TextButton.styleFrom(foregroundColor: Colors.white),
+                      child: const Text('Change number'),
+                    ),
+                  ),
                 if (_codeSent) ...[
                   const SizedBox(height: 12),
                   _field(
@@ -145,6 +174,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     maxLength: _codeLength,
                     enabled: !_busy,
                     keyboardType: TextInputType.number,
+                    formatters: [FilteringTextInputFormatter.digitsOnly],
                   ),
                 ],
                 if (error != null) ...[
@@ -220,11 +250,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     required int maxLength,
     required bool enabled,
     required TextInputType keyboardType,
+    List<TextInputFormatter> formatters = const [],
+    bool readOnly = false,
     String? prefix,
   }) {
     return TextField(
       controller: controller,
       enabled: enabled,
+      readOnly: readOnly,
+      inputFormatters: formatters,
       keyboardType: keyboardType,
       maxLength: maxLength,
       onChanged: (_) => setState(() {}),

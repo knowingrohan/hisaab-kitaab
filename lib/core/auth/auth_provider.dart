@@ -100,8 +100,10 @@ class AuthNotifier extends StateNotifier<HKAuthState> {
       final roleStr = await _client.rpc(SupabaseRpc.getMyRole) as String;
 
       final role = await _buildRole(roleStr, user);
+      if (_client.auth.currentUser?.id != user.id) return;
       if (mounted) state = HKAuthAuthenticated(user: user, role: role);
     } catch (e) {
+      if (_client.auth.currentUser?.id != user.id) return;
       if (mounted) state = HKAuthError('Role resolution failed: $e');
     }
   }
