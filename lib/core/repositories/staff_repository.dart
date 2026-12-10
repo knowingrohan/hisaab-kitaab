@@ -41,6 +41,12 @@ class StaffMember with PermissionSet {
   }
 }
 
+/// A failure with a message that is safe to show to the user.
+class StaffException implements Exception {
+  const StaffException(this.message);
+  final String message;
+}
+
 class StaffRepository {
   const StaffRepository(this._client);
   final SupabaseClient _client;
@@ -69,6 +75,14 @@ class StaffRepository {
     Map<String, bool>? permissions,
     String? societyId,
   }) async {
+    final existing = await _client
+        .from(SupabaseTables.staff)
+        .select('id, is_active')
+        .eq('phone', phone)
+        .maybeSingle();
+    if (existing != null && existing['is_active'] == true) {
+      throw const StaffException('This number is already added');
+    }
     final row = <String, dynamic>{
       'name': name,
       'phone': phone,
@@ -76,9 +90,13 @@ class StaffRepository {
     };
     if (permissions != null) row['permissions'] = permissions;
     if (societyId != null) row['society_id'] = societyId;
-    // Upsert by phone so re-adding a previously deactivated staff member
-    // reactivates their record instead of hitting the UNIQUE constraint.
-    await _client.from(SupabaseTables.staff).upsert(row, onConflict: 'phone');
+    final table = _client.from(SupabaseTables.staff);
+    if (existing == null) {
+      await table.insert(row);
+    } else {
+      // Reactivate a previously removed staff member with the new details.
+      await table.update(row).eq('id', existing['id'] as String);
+    }
   }
 
   Future<void> update({

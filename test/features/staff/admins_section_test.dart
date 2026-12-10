@@ -36,4 +36,28 @@ void main() {
     expect(find.text('+91 98765 43210'), findsOneWidget);
     expect(find.byTooltip('Remove'), findsOneWidget);
   });
+
+  testWidgets('own row has no remove button', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          signedInPhoneProvider.overrideWithValue('919876543211'),
+          adminsProvider.overrideWith(
+            (ref) => Stream.value(const [
+              AdminMember(
+                id: '2',
+                name: 'Owner',
+                phone: '919876543211',
+                isDeveloper: false,
+              ),
+            ]),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AdminsSection())),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byTooltip('Remove'), findsNothing);
+  });
 }

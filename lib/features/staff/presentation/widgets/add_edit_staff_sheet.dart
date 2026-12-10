@@ -5,6 +5,7 @@ import 'package:hisaab_kitaab/core/repositories/society_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/staff_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/phone.dart';
+import 'package:hisaab_kitaab/core/utils/save_error.dart';
 
 const _kPermissions = [
   ('view_entries', 'View Entries', 'Can view customer transaction history'),
@@ -94,7 +95,7 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
     } on Exception catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
+          SnackBar(content: Text(saveErrorMessage(e))),
         );
       }
     } finally {

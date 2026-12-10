@@ -8,6 +8,7 @@ import 'package:hisaab_kitaab/features/staff/presentation/widgets/add_edit_staff
 
 class _FakeStaffRepo implements StaffRepository {
   int addCalls = 0;
+  Object? addError;
   String? lastPhone;
 
   @override
@@ -19,6 +20,7 @@ class _FakeStaffRepo implements StaffRepository {
   }) async {
     addCalls++;
     lastPhone = phone;
+    if (addError != null) throw addError!;
   }
 
   @override
@@ -78,5 +80,24 @@ void main() {
 
     expect(find.text('Choose a society'), findsOneWidget);
     expect(repo.addCalls, 0);
+  });
+
+  testWidgets('shows the repository error message when add fails', (
+    tester,
+  ) async {
+    await pump(tester);
+    repo.addError = const StaffException('This number is already added');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full Name'), 'Ravi');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Phone'),
+      '9876543210',
+    );
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Palm Court').last);
+    await tester.pumpAndSettle();
+    await save(tester);
+
+    expect(find.text('This number is already added'), findsOneWidget);
   });
 }

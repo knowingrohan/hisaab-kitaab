@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hisaab_kitaab/core/repositories/admin_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/phone.dart';
+import 'package:hisaab_kitaab/core/utils/save_error.dart';
 
 /// Normalised phone of the signed-in user, or null.
 final signedInPhoneProvider = Provider<String?>((ref) {
@@ -66,6 +67,7 @@ class AdminsSection extends ConsumerWidget {
     final formKey = GlobalKey<FormState>();
     final ok = await showDialog<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => AlertDialog(
         title: const Text('Add admin'),
         content: Form(
@@ -122,6 +124,7 @@ class AdminsSection extends ConsumerWidget {
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => AlertDialog(
         title: const Text('Remove admin'),
         content: Text('Remove ${admin.name}? They will lose admin access.'),
@@ -151,10 +154,8 @@ class AdminsSection extends ConsumerWidget {
   Future<void> _run(BuildContext context, Future<void> Function() action) async {
     try {
       await action();
-    } on AdminException catch (e) {
-      if (context.mounted) _toast(context, e.message);
-    } on PostgrestException {
-      if (context.mounted) _toast(context, 'Could not save. Try again.');
+    } on Exception catch (e) {
+      if (context.mounted) _toast(context, saveErrorMessage(e));
     }
   }
 
