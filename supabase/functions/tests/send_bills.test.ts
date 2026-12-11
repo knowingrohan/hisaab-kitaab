@@ -237,6 +237,13 @@ Deno.test("an earlier link that could not be cancelled -> bill errors, no new li
   assertEquals(last(updates).status, "failed");
 });
 
+Deno.test("a bill already paid online is skipped, with no new link", async () => {
+  const { deps, calls, updates } = makeDeps({ link: { link_status: "paid", zoho_link_id: "zl-paid", link_url: null } });
+  assertEquals(await processBill(bill(), deps), "skipped");
+  assertEquals(calls.includes("zoho.create"), false);
+  assertEquals(last(updates).failure_reason, "Already paid online");
+});
+
 Deno.test("Nothing due and No phone skips flag any open link for cancellation", async () => {
   const a = makeDeps({ balance: 0 });
   await processBill(bill(), a.deps);

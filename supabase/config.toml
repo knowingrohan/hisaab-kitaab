@@ -431,3 +431,7 @@ verify_jwt = false
 # Meta calls this without a JWT; the handler checks X-Hub-Signature-256 itself.
 [functions.whatsapp-webhook]
 verify_jwt = false
+
+# Zoho calls this without a JWT; the handler checks X-Zoho-Webhook-Signature itself.
+[functions.zoho-webhook]
+verify_jwt = false

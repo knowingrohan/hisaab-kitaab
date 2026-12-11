@@ -14,9 +14,7 @@ Updated 2026-12-11 11:52 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Next
 
-1. Tasks 12–16 (Meta status webhook with
-   SMS backup, Zoho payment webhook, billing in the app, public bill page, signed
-   Android release).
+1. Tasks 14–16 (billing in the app, public bill page, signed Android release).
 2. Restore Supabase or create a Mumbai project. Before pushing migrations, check
    existing resident flats and staff phone numbers for duplicates. Create vault
    secrets `project_url` and `service_role_key` (the same key as the function's
@@ -30,10 +28,16 @@ Updated 2026-12-11 11:52 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 ## Bugs and requests
 
 Task 11 review: fixed, with these limits left open:
-- A Zoho link made just before a crash is never sent and never cancelled; it carries the
-  bill reference, so the Task 13 webhook must credit payments by reference. Link expiry not set.
-- Links that fail to cancel 5 times become `cancel_failed`; Task 12/14 should show them to
-  the owner, and the Task 13 webhook must allow `cancel_failed` -> `paid`.
+- A Zoho link made just before a crash is never sent and never cancelled; the Task 13 webhook
+  credits it by reference. Link expiry not set.
+- Links that fail to cancel 5 times become `cancel_failed`; Task 14 should show them to the owner.
+
+Task 13 review, left open:
+- A Zoho payment with no matching bill reference, or an amount with paise, is only logged
+  (function logs), not stored. Our links are whole rupees with our reference, so neither is
+  expected; add an unmatched-payments table if one ever shows up.
+- `04_login` pgTAP fails locally only because emulator logins left rows in
+  `login_code_requests`; `supabase db reset` clears it.
 
 Other:
 - Android release manifest lacks INTERNET permission and uses debug signing.
@@ -48,7 +52,7 @@ Other:
 
 ## Not verified
 
-- Task 11 against real Zoho, Meta and MSG91 (plan Step 5); only run locally without
+- Tasks 11–13 against real Zoho, Meta and MSG91 (plan Step 5); only run locally without
   credentials.
 - Android device flow, realtime ledger refresh on device, and live WhatsApp/SMS delivery.
 - Report PDF/CSV share sheet and the import file picker on an Android device.

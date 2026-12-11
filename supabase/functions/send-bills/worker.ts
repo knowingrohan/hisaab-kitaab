@@ -212,6 +212,8 @@ async function sendBill(bill: Bill, deps: WorkerDeps): Promise<BillOutcome> {
   const customer = await deps.db.customer(bill.customer_id);
   if (!customer.phone) return await skip(bill, "No phone number", deps);
 
+  // A resident paid this bill's link (Zoho webhook) before it was re-sent: never make a new link.
+  if ((await deps.db.linkState(bill.id)).link_status === "paid") return await skip(bill, "Already paid online", deps);
   await cancelOtherLinks(bill, deps);
   const linkUrl = await ensureLink(bill, amount, customer, deps);
   if (!linkUrl) return "queued";
