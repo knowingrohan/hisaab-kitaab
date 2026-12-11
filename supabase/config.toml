@@ -424,3 +424,6 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 enabled = true
 client_id = "env(GOOGLE_CLIENT_ID)"
 secret = "env(GOOGLE_CLIENT_SECRET)"
+# send-bills checks the service-role bearer itself (works with JWT and non-JWT secret keys).
+[functions.send-bills]
+verify_jwt = false

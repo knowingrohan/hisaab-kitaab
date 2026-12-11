@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert";
+import { assertEquals } from "jsr:@std/assert@1";
 import { normalizeIndianPhone } from "../_shared/phone.ts";
 
 const cases: Array<[string, string | null]> = [

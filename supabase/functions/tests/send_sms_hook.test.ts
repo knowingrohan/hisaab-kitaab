@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert";
+import { assertEquals } from "jsr:@std/assert@1";
 import { Webhook } from "npm:standardwebhooks@1.0.0";
 import { handleHook, type HookDeps } from "../send-sms-hook/handler.ts";
 import { verifyMetaSignature } from "../_shared/verify.ts";
