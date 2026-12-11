@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(31);
 
 -- Test society T with four residents: 600 (phone), 150 (phone), 300 (no phone), 400 (billed 2 h ago).
 insert into societies (id, name, sort_order) values ('60000000-0000-0000-0000-000000000001', 'Bill Test', 99);
@@ -69,6 +69,7 @@ select tests.reset_role();
 select tests.as_user('919999900002');
 select throws_ok($$select * from claim_bills(1)$$, '42501', null, 'clients cannot claim bills');
 select throws_ok($$select mark_sms_sent(gen_random_uuid())$$, '42501', null, 'clients cannot mark SMS sent');
+select throws_ok($$select mark_wa_attempted(gen_random_uuid())$$, '42501', null, 'clients cannot mark WhatsApp attempted');
 select tests.reset_role();
 select tests.as_service();
 select results_eq($$select status, attempts from claim_bills(1)$$, $$values ('sending'::text, 1)$$,
@@ -77,6 +78,8 @@ select is((select count(*) from claim_bills(1)), 0::bigint, 'second claim finds 
 select set_config('t.sms', (select id from bills where batch_id = current_setting('t.b1')::uuid and status = 'sending')::text, true);
 select is(mark_sms_sent(current_setting('t.sms')::uuid), true, 'first SMS mark wins');
 select is(mark_sms_sent(current_setting('t.sms')::uuid), false, 'second SMS mark loses');
+select is(mark_wa_attempted(current_setting('t.sms')::uuid), true, 'first WhatsApp mark wins');
+select is(mark_wa_attempted(current_setting('t.sms')::uuid), false, 'second WhatsApp mark loses');
 select tests.reset_role();
 
 -- Retry re-queues failures only.
@@ -109,6 +112,11 @@ insert into payments (customer_id, created_by, amount, mode, payment_date)
 values ('61000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 10, 'cash', current_date);
 select is((select link_status from bills where batch_id = current_setting('t.b2')::uuid),
   'cancel_requested', 'cash during sending requests link cancellation');
+update bills set link_status = 'cancelled' where batch_id = current_setting('t.b2')::uuid;
+insert into payments (customer_id, created_by, amount, mode, payment_date)
+values ('61000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 10, 'cash', current_date);
+select is((select link_status from bills where batch_id = current_setting('t.b2')::uuid),
+  'cancel_requested', 'cash while re-sending after a cancelled link requests cancellation');
 
 -- Retry skips a failed bill that a newer bill has replaced.
 update bills set status = 'failed' where id = current_setting('t.sms')::uuid;

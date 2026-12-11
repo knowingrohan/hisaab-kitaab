@@ -4,6 +4,9 @@ import {
   billRows,
   CLAIM_LIMIT,
   handleSendBills,
+  type LinkState,
+  type LinkToCancel,
+  MAX_CANCEL_ATTEMPTS,
   processBill,
   type WorkerDeps,
 } from "../send-bills/worker.ts";
@@ -20,10 +23,14 @@ function bill(over: Partial<Bill> = {}): Bill {
 
 function makeDeps(over: {
   balance?: number;
-  otherLinks?: { id: string; zoho_link_id: string | null }[];
-  meta?: "ok" | "reject";
-  sms?: "ok" | "fail";
+  otherLinks?: LinkToCancel[];
+  toSweep?: LinkToCancel[];
+  link?: LinkState;
+  meta?: "ok" | "reject" | "unsure";
+  sms?: "ok" | "fail" | "unsure";
+  waGuardFree?: boolean;
   zohoThrows?: boolean;
+  cancelThrows?: boolean;
   linkOpenWins?: boolean;
   claimed?: Bill[];
 } = {}) {
@@ -38,10 +45,16 @@ function makeDeps(over: {
       balance: () => Promise.resolve(over.balance ?? 600),
       customer: () => Promise.resolve({ name: "Asha", flat: "A-1", society: "Klassik", phone: "919800000001" }),
       ledger: () => Promise.resolve({ entries: [], payments: [] }),
-      updateBill: (_id, fields) => {
-        updates.push(fields);
+      updateBill: (id, fields) => {
+        updates.push({ id, ...fields });
         return Promise.resolve();
       },
+      linkState: () => Promise.resolve(over.link ?? { link_status: "none", zoho_link_id: null, link_url: null }),
+      requestCancel: (id) => {
+        calls.push(`requestCancel:${id}`);
+        return Promise.resolve();
+      },
+      markWaAttempted: () => Promise.resolve(over.waGuardFree ?? true),
       setLinkOpen: () => {
         calls.push("setLinkOpen");
         return Promise.resolve(over.linkOpenWins ?? true);
@@ -49,7 +62,7 @@ function makeDeps(over: {
       otherOpenLinks: () => Promise.resolve(over.otherLinks ?? []),
       markSmsSent: () => Promise.resolve(true),
       claim: () => Promise.resolve(over.claimed ?? []),
-      cancelRequested: () => Promise.resolve([]),
+      cancelRequested: () => Promise.resolve(over.toSweep ?? []),
     },
     zoho: {
       create: () => {
@@ -59,16 +72,20 @@ function makeDeps(over: {
       },
       cancel: (id) => {
         calls.push(`zoho.cancel:${id}`);
-        return Promise.resolve();
+        return over.cancelThrows ? Promise.reject(new Error("link already paid")) : Promise.resolve();
       },
     },
     meta: () => {
       calls.push("meta");
-      return Promise.resolve(over.meta === "reject" ? { ok: false, reason: "template rejected" } : { ok: true, messageId: "wamid.1" });
+      if (over.meta === "reject") return Promise.resolve({ ok: false, reason: "template rejected" });
+      if (over.meta === "unsure") return Promise.resolve({ ok: false, reason: "timeout", unsure: true });
+      return Promise.resolve({ ok: true, messageId: "wamid.1" });
     },
     sms: (to, _t, vars) => {
       smsCalls.push({ to, vars });
-      return Promise.resolve(over.sms === "fail" ? { ok: false, reason: "DLT error" } : { ok: true });
+      if (over.sms === "fail") return Promise.resolve({ ok: false, reason: "DLT error" });
+      if (over.sms === "unsure") return Promise.resolve({ ok: false, reason: "timeout", unsure: true });
+      return Promise.resolve({ ok: true });
     },
     storage: {
       upload: (path) => {
@@ -86,7 +103,11 @@ function makeDeps(over: {
   return { deps, calls, updates, smsCalls, selfInvoked: () => selfInvoked };
 }
 
-const last = (u: Record<string, unknown>[]) => u[u.length - 1];
+// The last update, without the bill id the fake records.
+const last = (u: Record<string, unknown>[]) => {
+  const { id: _id, ...fields } = u[u.length - 1];
+  return fields;
+};
 
 Deno.test("billRows starts after the balance last reached zero", () => {
   const rows = billRows(
@@ -138,7 +159,7 @@ Deno.test("Meta rejects -> MSG91 once with url ending ?token -> sent_sms", async
 Deno.test("Meta and MSG91 both fail -> failed with both reasons", async () => {
   const { deps, updates } = makeDeps({ meta: "reject", sms: "fail" });
   assertEquals(await processBill(bill(), deps), "failed");
-  assertEquals(last(updates), { status: "failed", failure_reason: "WhatsApp: template rejected; SMS: DLT error" });
+  assertEquals(last(updates), { status: "failed", failure_reason: "WhatsApp: template rejected; SMS: DLT error", sms_sent_at: null });
 });
 
 Deno.test("SMS already attempted on an earlier run -> failed, no second SMS", async () => {
@@ -159,7 +180,7 @@ Deno.test("Zoho throws: attempt 1 -> queued, attempt 3 -> failed", async () => {
 });
 
 Deno.test("older open link is cancelled before the new link is created", async () => {
-  const { deps, calls } = makeDeps({ otherLinks: [{ id: "old", zoho_link_id: "zl-old" }] });
+  const { deps, calls } = makeDeps({ otherLinks: [{ id: "old", zoho_link_id: "zl-old", cancel_attempts: 0 }] });
   await processBill(bill(), deps);
   const cancelAt = calls.indexOf("zoho.cancel:zl-old");
   const createAt = calls.indexOf("zoho.create");
@@ -168,8 +189,12 @@ Deno.test("older open link is cancelled before the new link is created", async (
 
 Deno.test("earlier run already created the link -> reused, not created again", async () => {
   const { deps, calls } = makeDeps();
+  const m = makeDeps({ link: { link_status: "open", zoho_link_id: "zl1", link_url: "https://l" } });
+  await processBill(bill(), m.deps);
+  assertEquals(m.calls.includes("zoho.create"), false);
+  // A stale claim snapshot doesn't matter: the fresh state from the DB decides.
   await processBill(bill({ link_status: "open", zoho_link_id: "zl1", link_url: "https://l" }), deps);
-  assertEquals(calls.includes("zoho.create"), false);
+  assertEquals(calls.includes("zoho.create"), true);
 });
 
 Deno.test("earlier run already sent WhatsApp -> no second message", async () => {
@@ -183,7 +208,68 @@ Deno.test("cash recorded while sending -> new link cancelled, bill re-queued", a
   assertEquals(await processBill(bill(), deps), "queued");
   assertEquals(calls.includes("zoho.cancel:zl1"), true);
   assertEquals(calls.includes("meta"), false);
-  assertEquals(last(updates).status, "queued");
+  assertEquals(updates.some((u) => u.status === "queued"), true);
+  assertEquals(last(updates), { link_status: "cancelled" });
+});
+
+Deno.test("cash race and the cancel fails -> new link id saved before cancelling, left for the sweep", async () => {
+  const { deps, updates } = makeDeps({ linkOpenWins: false });
+  let savedBeforeCancel = false;
+  deps.zoho.cancel = () => {
+    savedBeforeCancel = updates.some((u) => u.zoho_link_id === "zl1" && u.link_status === "cancel_requested");
+    return Promise.reject(new Error("Zoho down"));
+  };
+  assertEquals(await processBill(bill(), deps), "queued");
+  assertEquals(savedBeforeCancel, true);
+  assertEquals(last(updates), { link_status: "cancel_requested", cancel_attempts: 1 });
+});
+
+Deno.test("cash flagged a link after the claim -> fresh state read, old link cancelled before a new one", async () => {
+  const { deps, calls } = makeDeps({ link: { link_status: "cancel_requested", zoho_link_id: "zl-old", link_url: "https://l" } });
+  assertEquals(await processBill(bill({ link_status: "open", zoho_link_id: "zl-old", link_url: "https://l" }), deps), "sent_whatsapp");
+  assertEquals(calls.indexOf("zoho.cancel:zl-old") < calls.indexOf("zoho.create"), true);
+});
+
+Deno.test("an earlier link that could not be cancelled -> bill errors, no new link", async () => {
+  const { deps, calls, updates } = makeDeps({ link: { link_status: "cancel_failed", zoho_link_id: "zl-old", link_url: null } });
+  assertEquals(await processBill(bill({ attempts: 3 }), deps), "failed");
+  assertEquals(calls.includes("zoho.create"), false);
+  assertEquals(last(updates).status, "failed");
+});
+
+Deno.test("Nothing due and No phone skips flag any open link for cancellation", async () => {
+  const a = makeDeps({ balance: 0 });
+  await processBill(bill(), a.deps);
+  assertEquals(a.calls.includes("requestCancel:b1"), true);
+  const b = makeDeps();
+  b.deps.db.customer = () => Promise.resolve({ name: "Asha", flat: "A-1", society: "Klassik", phone: null });
+  assertEquals(await processBill(bill(), b.deps), "skipped");
+  assertEquals(b.calls.includes("requestCancel:b1"), true);
+});
+
+Deno.test("WhatsApp already attempted by a run that died -> no second WhatsApp, SMS instead", async () => {
+  const { deps, calls, smsCalls } = makeDeps({ waGuardFree: false });
+  assertEquals(await processBill(bill(), deps), "sent_sms");
+  assertEquals(calls.includes("meta"), false);
+  assertEquals(smsCalls.length, 1);
+});
+
+Deno.test("Meta clearly rejects -> WhatsApp guard released; unsure -> guard kept", async () => {
+  const a = makeDeps({ meta: "reject" });
+  await processBill(bill(), a.deps);
+  assertEquals(a.updates.some((u) => "wa_attempted_at" in u && u.wa_attempted_at === null), true);
+  const b = makeDeps({ meta: "unsure" });
+  await processBill(bill(), b.deps);
+  assertEquals(b.updates.some((u) => "wa_attempted_at" in u), false);
+});
+
+Deno.test("MSG91 clearly rejects -> SMS guard released for a retry; unsure -> kept", async () => {
+  const a = makeDeps({ meta: "reject", sms: "fail" });
+  assertEquals(await processBill(bill(), a.deps), "failed");
+  assertEquals(last(a.updates).sms_sent_at, null);
+  const b = makeDeps({ meta: "reject", sms: "unsure" });
+  assertEquals(await processBill(bill(), b.deps), "failed");
+  assertEquals("sms_sent_at" in last(b.updates), false);
 });
 
 Deno.test("handler rejects a request without the service key", async () => {
@@ -217,4 +303,39 @@ Deno.test("buildBillPdf produces a PDF, with non-Latin text replaced", async () 
   const rows = Array.from({ length: 80 }, (_, i) => ({ date: "2026-12-01", note: "कपड़े", gave: 10, got: 0, running: 10 * (i + 1) }));
   const bytes = await buildBillPdf({ business: "Santhe Fresh", society: "Klassik", flat: "A-1", name: "Asha", rows, amountDue: 800 });
   assertEquals(new TextDecoder().decode(bytes.slice(0, 5)), "%PDF-");
+});
+
+Deno.test("sweep: a failing cancel is counted, then capped as cancel_failed", async () => {
+  const toSweep = [
+    { id: "s1", zoho_link_id: "zl-a", cancel_attempts: 0 },
+    { id: "s2", zoho_link_id: "zl-b", cancel_attempts: MAX_CANCEL_ATTEMPTS - 1 },
+  ];
+  const { deps, updates } = makeDeps({ toSweep, cancelThrows: true });
+  await handleSendBills(authed(), deps);
+  assertEquals(updates, [
+    { id: "s1", link_status: "cancel_requested", cancel_attempts: 1 },
+    { id: "s2", link_status: "cancel_failed", cancel_attempts: MAX_CANCEL_ATTEMPTS },
+  ]);
+});
+
+Deno.test("over the time budget -> unstarted bills go back to the queue and the worker re-invokes", async () => {
+  const claimed = [bill({ id: "b0" }), bill({ id: "b1", attempts: 2 }), bill({ id: "b2" })];
+  const m = makeDeps({ claimed });
+  // The clock jumps past the budget once the first bill is sent.
+  m.deps.now = () => new Date(m.updates.some((u) => u.status === "sent_whatsapp") ? 200_000 : 0);
+  const body = await (await handleSendBills(authed(), m.deps)).json();
+  assertEquals(body.released, 2);
+  assertEquals(m.updates.filter((u) => u.status === "queued"), [
+    { id: "b1", status: "queued", attempts: 1 },
+    { id: "b2", status: "queued", attempts: 0 },
+  ]);
+  assertEquals(m.selfInvoked(), 1);
+});
+
+Deno.test("a bill whose error write also fails doesn't stop the rest", async () => {
+  const m = makeDeps({ claimed: [bill({ id: "b0" }), bill({ id: "b1" })] });
+  const update = m.deps.db.updateBill;
+  m.deps.db.updateBill = (id, f) => id === "b0" ? Promise.reject(new Error("db down")) : update(id, f);
+  const body = await (await handleSendBills(authed(), m.deps)).json();
+  assertEquals(body.outcomes, { error: 1, sent_whatsapp: 1 });
 });

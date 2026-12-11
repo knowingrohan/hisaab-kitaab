@@ -1,8 +1,13 @@
+import { SEND_TIMEOUT_MS } from "./meta.ts";
+
+// unsure: no clear answer (timeout, network, 5xx), so MSG91 may have sent it anyway.
+export type SmsResult = { ok: boolean; reason?: string; unsure?: boolean };
+
 export async function sendSms(
   to: string,
   templateId: string,
   vars: Record<string, string>,
-): Promise<{ ok: boolean; reason?: string }> {
+): Promise<SmsResult> {
   const authkey = Deno.env.get("MSG91_AUTH_KEY");
   if (!authkey) return { ok: false, reason: "MSG91 credentials not configured" };
   try {
@@ -14,13 +19,14 @@ export async function sendSms(
         short_url: "0",
         recipients: [{ mobiles: to, ...vars }],
       }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.type === "error") {
-      return { ok: false, reason: json?.message ?? `MSG91 HTTP ${res.status}` };
+      return { ok: false, reason: json?.message ?? `MSG91 HTTP ${res.status}`, unsure: res.status >= 500 };
     }
     return { ok: true };
   } catch (e) {
-    return { ok: false, reason: `MSG91 request failed: ${(e as Error).message}` };
+    return { ok: false, reason: `MSG91 request failed: ${(e as Error).message}`, unsure: true };
   }
 }

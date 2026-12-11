@@ -6,6 +6,7 @@
 const API_BASE = "https://payments.zoho.in/api/v1";
 const TOKEN_URL = "https://accounts.zoho.in/oauth/v2/token";
 const TOKEN_MARGIN_MS = 60_000;
+const TIMEOUT_MS = 10_000;
 
 let cached: { token: string; expiresAt: number } | null = null;
 
@@ -25,6 +26,7 @@ async function accessToken(): Promise<string> {
       client_id: env("ZOHO_CLIENT_ID"),
       client_secret: env("ZOHO_CLIENT_SECRET"),
     }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.access_token) {
@@ -40,6 +42,7 @@ async function call(method: string, path: string, body?: unknown): Promise<Recor
     method,
     headers: { Authorization: `Zoho-oauthtoken ${await accessToken()}`, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json.code !== 0) throw new Error(`Zoho ${method} ${path}: ${json.message ?? `HTTP ${res.status}`}`);

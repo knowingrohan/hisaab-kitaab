@@ -3,12 +3,14 @@ import { sendTemplate } from "../_shared/meta.ts";
 import { sendSms } from "../_shared/msg91.ts";
 import { cancelPaymentLink, createPaymentLink } from "../_shared/zoho.ts";
 import { buildBillPdf } from "../_shared/bill_pdf.ts";
-import { type Bill, handleSendBills, type WorkerDeps } from "./worker.ts";
+import { type Bill, handleSendBills, type LinkState, type LinkToCancel, type WorkerDeps } from "./worker.ts";
 
 const db = serviceClient();
 const BUCKET = "bills";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SELF_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/send-bills`;
+const PAGE = 1000; // PostgREST's default max rows per request
+const DEFAULT_BUSINESS = "Santhe Fresh";
 
 // deno-lint-ignore no-explicit-any
 function must<T>(res: { data: T; error: any }, what: string): T {
@@ -16,15 +18,35 @@ function must<T>(res: { data: T; error: any }, what: string): T {
   return res.data;
 }
 
+// Read per request, so a failed read can't break the cold start; falls back to the default name.
 async function businessName(): Promise<string> {
-  const res = await db.from("app_config").select("business_name").limit(1).maybeSingle();
-  return must(res, "app_config")?.business_name || "Santhe Fresh";
+  try {
+    const res = await db.from("app_config").select("business_name").limit(1).maybeSingle();
+    return must(res, "app_config")?.business_name || DEFAULT_BUSINESS;
+  } catch (e) {
+    console.error("business name read failed", e);
+    return DEFAULT_BUSINESS;
+  }
+}
+
+// All of a customer's rows from one ledger table, a page at a time.
+// deno-lint-ignore no-explicit-any
+async function allRows(table: string, columns: string, customerId: string): Promise<any[]> {
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = must(
+      await db.from(table).select(columns).eq("customer_id", customerId).order("id").range(from, from + PAGE - 1),
+      table,
+    ) ?? [];
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
+  }
 }
 
 const deps: WorkerDeps = {
   serviceKey: SERVICE_KEY,
   config: {
-    business: await businessName(),
+    business: DEFAULT_BUSINESS, // replaced per request
     metaTemplate: Deno.env.get("META_BILL_TEMPLATE") ?? "",
     smsTemplateId: Deno.env.get("MSG91_BILL_TEMPLATE_ID") ?? "",
     billPageBase: Deno.env.get("BILL_PAGE_BASE") ?? "",
@@ -39,10 +61,8 @@ const deps: WorkerDeps = {
       return { name: c.name, flat: c.flat_number, society: c.societies?.name ?? "", phone: c.phone };
     },
     ledger: async (id) => {
-      const e = must(await db.from("entries").select("entry_date, created_at, description, total_amount")
-        .eq("customer_id", id), "entries") ?? [];
-      const p = must(await db.from("payments").select("payment_date, created_at, notes, amount")
-        .eq("customer_id", id), "payments") ?? [];
+      const e = await allRows("entries", "entry_date, created_at, description, total_amount", id);
+      const p = await allRows("payments", "payment_date, created_at, notes, amount", id);
       return {
         entries: e.map((r) => ({ date: r.entry_date, created_at: r.created_at, note: r.description, amount: r.total_amount })),
         payments: p.map((r) => ({ date: r.payment_date, created_at: r.created_at, note: r.notes, amount: r.amount })),
@@ -51,28 +71,34 @@ const deps: WorkerDeps = {
     updateBill: async (id, fields) => {
       must(await db.from("bills").update(fields).eq("id", id), "update bill");
     },
+    linkState: async (id) =>
+      must(await db.from("bills").select("link_status, zoho_link_id, link_url").eq("id", id).single(), "link state") as LinkState,
     setLinkOpen: async (id, linkId, url) => {
       const rows = must(
-        await db.from("bills").update({ link_status: "open", zoho_link_id: linkId, link_url: url })
+        await db.from("bills").update({ link_status: "open", zoho_link_id: linkId, link_url: url, cancel_attempts: 0 })
           .eq("id", id).in("link_status", ["none", "cancelled"]).select("id"),
         "open link",
       );
       return (rows ?? []).length > 0;
     },
+    requestCancel: async (id) => {
+      must(await db.from("bills").update({ link_status: "cancel_requested" }).eq("id", id).eq("link_status", "open"), "request cancel");
+    },
     otherOpenLinks: async (customerId, billId) =>
-      must(
-        await db.from("bills").select("id, zoho_link_id").eq("customer_id", customerId).neq("id", billId)
+      (must(
+        await db.from("bills").select("id, zoho_link_id, cancel_attempts").eq("customer_id", customerId).neq("id", billId)
           .in("link_status", ["open", "cancel_requested"]),
         "open links",
-      ) ?? [],
+      ) ?? []) as LinkToCancel[],
+    markWaAttempted: async (id) => must(await db.rpc("mark_wa_attempted", { p_bill: id }), "mark_wa_attempted") as boolean,
     markSmsSent: async (id) => must(await db.rpc("mark_sms_sent", { p_bill: id }), "mark_sms_sent") as boolean,
     claim: async (limit) => (must(await db.rpc("claim_bills", { p_limit: limit }), "claim_bills") ?? []) as Bill[],
     cancelRequested: async (limit) =>
-      must(
-        await db.from("bills").select("id, zoho_link_id").eq("link_status", "cancel_requested")
-          .not("zoho_link_id", "is", null).limit(limit),
+      (must(
+        await db.from("bills").select("id, zoho_link_id, cancel_attempts").eq("link_status", "cancel_requested")
+          .not("zoho_link_id", "is", null).order("updated_at").limit(limit),
         "cancel requested",
-      ) ?? [],
+      ) ?? []) as LinkToCancel[],
   },
   zoho: { create: createPaymentLink, cancel: cancelPaymentLink },
   meta: sendTemplate,
@@ -94,4 +120,4 @@ const deps: WorkerDeps = {
   now: () => new Date(),
 };
 
-Deno.serve((req) => handleSendBills(req, deps));
+Deno.serve(async (req) => handleSendBills(req, { ...deps, config: { ...deps.config, business: await businessName() } }));

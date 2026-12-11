@@ -24,14 +24,16 @@ CREATE TABLE public.bills (
                                  ('queued', 'sending', 'sent_whatsapp', 'sent_sms', 'failed', 'skipped')),
   failure_reason     text,
   link_status        text        NOT NULL DEFAULT 'none' CHECK (link_status IN
-                                 ('none', 'open', 'cancel_requested', 'cancelled', 'paid')),
+                                 ('none', 'open', 'cancel_requested', 'cancelled', 'cancel_failed', 'paid')),
   zoho_link_id       text,
   link_url           text,
   pdf_path           text,
   pdf_url            text,
   pdf_url_expires_at timestamptz,
   wa_message_id      text        UNIQUE,
+  wa_attempted_at    timestamptz,
   sms_sent_at        timestamptz,
+  cancel_attempts    int         NOT NULL DEFAULT 0,
   attempts           int         NOT NULL DEFAULT 0,
   created_at         timestamptz NOT NULL DEFAULT now(),
   updated_at         timestamptz NOT NULL DEFAULT now()
@@ -227,9 +229,19 @@ BEGIN
   RETURN FOUND;
 END $$;
 
+-- Once-only WhatsApp guard: a send whose outcome is unknown (crash, timeout) is never repeated.
+CREATE OR REPLACE FUNCTION public.mark_wa_attempted(p_bill uuid)
+RETURNS boolean
+LANGUAGE plpgsql SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.bills SET wa_attempted_at = now() WHERE id = p_bill AND wa_attempted_at IS NULL;
+  RETURN FOUND;
+END $$;
+
 -- Cash taken by staff: the open payment link must be cancelled by the worker. A bill still
--- 'sending' (link not yet created) is flagged too; the worker must set 'open' only
--- WHERE link_status = 'none' and otherwise cancel the link it just made (Task 11).
+-- 'sending' (no live link yet) is flagged too; the worker sets 'open' only WHERE link_status
+-- IN ('none', 'cancelled') and otherwise cancels the link it just made.
 CREATE OR REPLACE FUNCTION public.payments_cash_cancels_links()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
@@ -237,7 +249,7 @@ AS $$
 BEGIN
   UPDATE public.bills SET link_status = 'cancel_requested'
   WHERE customer_id = NEW.customer_id
-    AND (link_status = 'open' OR (link_status = 'none' AND status = 'sending'));
+    AND (link_status = 'open' OR (link_status IN ('none', 'cancelled') AND status = 'sending'));
   RETURN NEW;
 END $$;
 
@@ -251,6 +263,7 @@ REVOKE EXECUTE ON FUNCTION public.assert_can_bill(uuid, uuid),
                            public.kick_send_bills(),
                            public.claim_bills(int),
                            public.mark_sms_sent(uuid),
+                           public.mark_wa_attempted(uuid),
                            public.start_bill_batch(uuid, uuid, uuid),
                            public.retry_failed_bills(uuid),
                            public.bill_batch_summary(uuid)
@@ -259,7 +272,8 @@ GRANT EXECUTE ON FUNCTION public.start_bill_batch(uuid, uuid, uuid),
                           public.retry_failed_bills(uuid),
                           public.bill_batch_summary(uuid)
   TO authenticated;
-GRANT EXECUTE ON FUNCTION public.claim_bills(int), public.mark_sms_sent(uuid), public.kick_send_bills()
+GRANT EXECUTE ON FUNCTION public.claim_bills(int), public.mark_sms_sent(uuid), public.mark_wa_attempted(uuid),
+                          public.kick_send_bills()
   TO service_role;
 REVOKE ALL ON public.bills, public.bill_batches FROM anon, authenticated;
 GRANT SELECT ON public.bills, public.bill_batches TO authenticated;

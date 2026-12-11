@@ -1,4 +1,6 @@
-export type MetaResult = { ok: true; messageId: string } | { ok: false; reason: string };
+// unsure: no clear answer (timeout, network, 5xx), so Meta may have sent it anyway.
+export type MetaResult = { ok: true; messageId: string } | { ok: false; reason: string; unsure?: boolean };
+export const SEND_TIMEOUT_MS = 10_000;
 
 // Meta's authentication-template format: the code in the body and in the copy-code button.
 export function authComponents(code: string): unknown[] {
@@ -30,12 +32,13 @@ export async function sendTemplate(
           components,
         },
       }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, reason: json?.error?.message ?? `Meta HTTP ${res.status}` };
+    if (!res.ok) return { ok: false, reason: json?.error?.message ?? `Meta HTTP ${res.status}`, unsure: res.status >= 500 };
     const messageId = json?.messages?.[0]?.id;
     return messageId ? { ok: true, messageId } : { ok: false, reason: "Meta returned no message id" };
   } catch (e) {
-    return { ok: false, reason: `Meta request failed: ${(e as Error).message}` };
+    return { ok: false, reason: `Meta request failed: ${(e as Error).message}`, unsure: true };
   }
 }

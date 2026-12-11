@@ -7,14 +7,14 @@ Updated 2026-12-11 11:52 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 - Tasks 1–11 of the [MVP ledger plan](docs/superpowers/plans/2026-12-11-mvp-ledger.md)
   are committed on local branch `feat/mvp-ledger` (not pushed). The latest are the
   billing schema (Task 10, reviewed and fixed) and the `send-bills` worker (Task 11).
-- Task 11 has been reviewed but its fixes are not done (see Bugs, first group).
-- Local checks: 107 pgTAP tests and 31 Deno function tests pass; 48 Flutter tests and
+- Task 11 review findings are fixed (see Bugs, first group, for what is left).
+- Local checks: 111 pgTAP tests and 41 Deno function tests pass; 48 Flutter tests and
   `flutter analyze` were clean at Task 9 (no Dart changed since).
 - The remote Supabase project `hodydebjtjejmhnctjlv` was last recorded as paused.
 
 ## Next
 
-1. Fix the Task 11 review findings below, then Tasks 12–16 (Meta status webhook with
+1. Tasks 12–16 (Meta status webhook with
    SMS backup, Zoho payment webhook, billing in the app, public bill page, signed
    Android release).
 2. Restore Supabase or create a Mumbai project. Before pushing migrations, check
@@ -29,19 +29,11 @@ Updated 2026-12-11 11:52 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Bugs and requests
 
-Task 11 review (send-bills worker), to fix next:
-- High: WhatsApp can be sent twice if the function dies after Meta accepts but before
-  `wa_message_id` is saved. Add a once-only WhatsApp guard like `mark_sms_sent`.
-- High: the cancel sweep retries a link Zoho can't cancel (paid, expired) every minute
-  forever and can starve other cancellations. Check the link status, rotate, cap.
-- High: a created Zoho link can be orphaned (crash before save, or cancel failing after
-  the cash race). Save the link id before cancelling; consider a per-attempt reference.
-- Medium: `ensureLink` uses the claim-time link state; re-read it from the DB.
-- Medium: an SMS rejected by MSG91 is never retried (`sms_sent_at` stays set).
-- Medium: a "Nothing due" skip can leave an open link live (non-cash causes).
-- Medium: no fetch timeouts or time budget for 20 sequential bills; one loop error
-  leaves the rest stuck 10 minutes; top-level business-name read can break cold start.
-- Low: ledger reads cap at 1000 rows per table.
+Task 11 review: fixed, with these limits left open:
+- A Zoho link made just before a crash is never sent and never cancelled; it carries the
+  bill reference, so the Task 13 webhook must credit payments by reference. Link expiry not set.
+- Links that fail to cancel 5 times become `cancel_failed`; Task 12/14 should show them to
+  the owner, and the Task 13 webhook must allow `cancel_failed` -> `paid`.
 
 Other:
 - Android release manifest lacks INTERNET permission and uses debug signing.
