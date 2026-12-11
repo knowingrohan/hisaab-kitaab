@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(38);
 
 -- Test society T with four residents: 600 (phone), 150 (phone), 300 (no phone), 400 (billed 2 h ago).
 insert into societies (id, name, sort_order) values ('60000000-0000-0000-0000-000000000001', 'Bill Test', 99);
@@ -127,6 +127,35 @@ select is(retry_failed_bills(current_setting('t.b1')::uuid), 0, 'superseded fail
 select tests.reset_role();
 select is((select failure_reason from bills where id = current_setting('t.sms')::uuid),
   'Billed again since', 'superseded bill is skipped with a reason');
+
+-- Public bill page: anon reads one bill by token; rows start after the balance was last zero.
+insert into customers (id, name, flat_number, society_id, phone) values
+  ('61000000-0000-0000-0000-000000000005', 'Paid Off', 'T-5', '60000000-0000-0000-0000-000000000001', '9800000005');
+insert into entries (customer_id, created_by, total_amount, entry_date, description) values
+  ('61000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 100, current_date - 3, 'old'),
+  ('61000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 70, current_date - 1, 'shirts');
+insert into payments (customer_id, created_by, amount, mode, payment_date)
+values ('61000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 100, 'online', current_date - 2);
+insert into bills (customer_id, amount, status, link_status, link_url, pdf_url, pdf_url_expires_at, token)
+values ('61000000-0000-0000-0000-000000000005', 70, 'sent_sms', 'open', 'https://pay.example/l',
+        'https://pdf.example/x', now() + interval '1 day', repeat('ab', 24));
+select tests.as_anon();
+select is(get_bill_by_token(repeat('ab', 24))::jsonb - 'rows' - 'business',
+  '{"society": "Bill Test", "flat": "T-5", "name": "Paid Off", "amount": 70,
+    "pay_url": "https://pay.example/l", "pdf_url": "https://pdf.example/x"}'::jsonb,
+  'right token returns the bill with its pay link');
+select is(get_bill_by_token(repeat('ab', 24))::jsonb -> 'rows',
+  jsonb_build_array(jsonb_build_object('date', current_date - 1, 'note', 'shirts', 'gave', 70, 'got', 0, 'running', 70)),
+  'rows start after the balance was last zero');
+select ok(get_bill_by_token(repeat('ab', 24))::jsonb ? 'business', 'bill carries the business name');
+select is(get_bill_by_token(repeat('cd', 24))::jsonb, null, 'wrong token returns null');
+select throws_ok($$select count(*) from bills$$, '42501', null, 'anon cannot read bills');
+select tests.reset_role();
+update bills set link_status = 'paid', pdf_url_expires_at = now() - interval '1 minute' where token = repeat('ab', 24);
+select tests.as_anon();
+select is(get_bill_by_token(repeat('ab', 24))::jsonb ->> 'pay_url', null, 'paid bill has no pay link');
+select is(get_bill_by_token(repeat('ab', 24))::jsonb ->> 'pdf_url', null, 'expired PDF link is hidden');
+select tests.reset_role();
 
 select * from finish();
 rollback;
