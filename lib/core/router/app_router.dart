@@ -11,6 +11,7 @@ import 'package:hisaab_kitaab/features/auth/presentation/no_access_screen.dart';
 import 'package:hisaab_kitaab/features/auth/presentation/registration_screen.dart';
 import 'package:hisaab_kitaab/features/customer_detail/presentation/customer_detail_screen.dart';
 import 'package:hisaab_kitaab/features/home/presentation/home_screen.dart';
+import 'package:hisaab_kitaab/features/import/presentation/import_screen.dart';
 import 'package:hisaab_kitaab/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:hisaab_kitaab/features/payment/presentation/record_payment_screen.dart';
 import 'package:hisaab_kitaab/features/reminders/presentation/overdue_reminders_screen.dart';
@@ -62,7 +63,10 @@ GoRouter buildAppRouter(ProviderContainer container) {
       if (role is UnknownRole) return isOnNoAccess ? null : '/no-access';
       if (isOnNoAccess) return '/';
 
-      if (role is! AdminRole) return isOnOnboarding ? '/' : null;
+      // Admin-only screens.
+      if (role is! AdminRole) {
+        return isOnOnboarding || loc == '/import' ? '/' : null;
+      }
 
       final onboardingDone = container.read(onboardingDoneProvider);
       if (onboardingDone == false && !isOnOnboarding) return '/onboarding';
@@ -142,6 +146,11 @@ GoRouter buildAppRouter(ProviderContainer container) {
             path: 'settings',
             name: 'settings',
             builder: (context, state) => const SettingsScreen(),
+          ),
+          GoRoute(
+            path: 'import',
+            name: 'importResidents',
+            builder: (context, state) => const ImportScreen(),
           ),
           GoRoute(
             path: 'staff',

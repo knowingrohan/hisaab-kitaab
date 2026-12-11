@@ -614,6 +614,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               onTap: () => context.push('/staff'),
                             ),
                             const Divider(height: 1),
+                            _navTile(
+                              icon: Icons.upload_file_outlined,
+                              iconColor: AppColors.primary,
+                              label: 'Import Residents',
+                              subtitle:
+                                  'Add many residents from a CSV or Excel file',
+                              onTap: () => context.push('/import'),
+                            ),
+                            const Divider(height: 1),
                             Consumer(
                               builder: (context, ref, _) {
                                 final pendingCount = ref.watch(
