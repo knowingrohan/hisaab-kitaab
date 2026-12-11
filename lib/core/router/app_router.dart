@@ -4,80 +4,104 @@ import 'package:go_router/go_router.dart';
 
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/auth/user_role.dart';
-import 'package:hisaab_kitaab/features/onboarding/providers/onboarding_provider.dart';
+import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 import 'package:hisaab_kitaab/features/add_entry/presentation/add_entry_screen.dart';
-import 'package:hisaab_kitaab/features/auth/presentation/login_screen.dart';
 import 'package:hisaab_kitaab/features/auth/presentation/no_access_screen.dart';
 import 'package:hisaab_kitaab/features/auth/presentation/registration_screen.dart';
 import 'package:hisaab_kitaab/features/customer_detail/presentation/customer_detail_screen.dart';
+import 'package:hisaab_kitaab/features/customer_detail/presentation/pdf_report_screen.dart';
+import 'package:hisaab_kitaab/features/customer_home/presentation/customer_home_screen.dart';
 import 'package:hisaab_kitaab/features/home/presentation/home_screen.dart';
 import 'package:hisaab_kitaab/features/import/presentation/import_screen.dart';
+import 'package:hisaab_kitaab/features/intro/presentation/intro_screen.dart';
 import 'package:hisaab_kitaab/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:hisaab_kitaab/features/onboarding/providers/onboarding_provider.dart';
 import 'package:hisaab_kitaab/features/payment/presentation/record_payment_screen.dart';
 import 'package:hisaab_kitaab/features/reminders/presentation/overdue_reminders_screen.dart';
 import 'package:hisaab_kitaab/features/report/presentation/report_screen.dart';
-import 'package:hisaab_kitaab/features/customer_detail/presentation/pdf_report_screen.dart';
-import 'package:hisaab_kitaab/features/customer_home/presentation/customer_home_screen.dart';
 import 'package:hisaab_kitaab/features/settings/presentation/pending_customers_screen.dart';
 import 'package:hisaab_kitaab/features/settings/presentation/settings_screen.dart';
+import 'package:hisaab_kitaab/features/splash/presentation/splash_screen.dart';
 import 'package:hisaab_kitaab/features/staff/presentation/staff_settings_screen.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>();
+const _splashPath = '/splash';
+const _introPath = '/intro';
 
-/// Listenable wrapper so GoRouter re-evaluates redirect on auth/onboarding changes.
-class _AuthNotifierListenable extends ChangeNotifier {
-  _AuthNotifierListenable(ProviderContainer container) {
-    container.listen<HKAuthState>(
-      authProvider,
-      (prev, next) => notifyListeners(),
+class _RouterRefresh extends ChangeNotifier {
+  _RouterRefresh(Ref ref) {
+    ref.listen(authProvider, (previous, next) => notifyListeners());
+    ref.listen(onboardingDoneProvider, (previous, next) => notifyListeners());
+    // Config errors also release startup when the onboarding result stays null.
+    ref.listen(
+      appConfigProvider.select((config) => config.hasError),
+      (previous, next) => notifyListeners(),
     );
-    container.listen<bool?>(onboardingDoneProvider, (prev, next) {
-      if (prev != next) notifyListeners();
-    });
   }
 }
 
-GoRouter buildAppRouter(ProviderContainer container) {
-  return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refresh = _RouterRefresh(ref);
+  final router = GoRouter(
+    navigatorKey: GlobalKey<NavigatorState>(),
     initialLocation: '/',
-    refreshListenable: _AuthNotifierListenable(container),
+    refreshListenable: refresh,
     redirect: (context, state) {
-      final auth = container.read(authProvider);
-      final loc = state.matchedLocation;
+      final auth = ref.read(authProvider);
+      final onSplash = state.matchedLocation == _splashPath;
 
-      // Still resolving — don't redirect
-      if (auth is HKAuthLoading) return null;
+      String? waitForStartup() => onSplash
+          ? null
+          : Uri(
+              path: _splashPath,
+              queryParameters: {'from': state.uri.toString()},
+            ).toString();
 
-      final isLoggedIn = auth is HKAuthAuthenticated;
-      final isOnLogin = loc == '/login';
+      if (auth is HKAuthLoading) return waitForStartup();
 
-      if (!isLoggedIn) return isOnLogin ? null : '/login';
-      if (isOnLogin) return '/';
-
-      final role = auth.role;
-      final isOnOnboarding = loc == '/onboarding';
-      final isOnNoAccess = loc == '/no-access';
-
-      // Unregistered numbers only ever see the no-access screen.
-      if (role is UnknownRole) return isOnNoAccess ? null : '/no-access';
-      if (isOnNoAccess) return '/';
-
-      // Admin-only screens.
-      if (role is! AdminRole) {
-        return isOnOnboarding || loc == '/import' ? '/' : null;
+      final requested = onSplash ? _splashDestination(state.uri) : state.uri;
+      final loc = requested.path;
+      if (auth is! HKAuthAuthenticated) {
+        return !onSplash && loc == _introPath ? null : _introPath;
       }
 
-      final onboardingDone = container.read(onboardingDoneProvider);
-      if (onboardingDone == false && !isOnOnboarding) return '/onboarding';
+      final role = auth.role;
+      if (role is UnknownRole) {
+        return !onSplash && loc == '/no-access' ? null : '/no-access';
+      }
+      if (loc == _introPath || loc == '/login' || loc == '/no-access') {
+        return role is CustomerRole ? '/customer-home' : '/';
+      }
+      if (role is CustomerRole && loc == '/') return '/customer-home';
 
-      return null;
+      if (role is AdminRole) {
+        final onboardingDone = ref.read(onboardingDoneProvider);
+        if (onboardingDone == null && !ref.read(appConfigProvider).hasError) {
+          return waitForStartup();
+        }
+        if (onboardingDone == false && loc != '/onboarding') {
+          return '/onboarding';
+        }
+      } else if (loc == '/onboarding' || loc == '/import') {
+        return '/';
+      }
+
+      return onSplash ? requested.toString() : null;
     },
     routes: [
       GoRoute(
+        path: _splashPath,
+        pageBuilder: (context, state) =>
+            NoTransitionPage(key: state.pageKey, child: const SplashScreen()),
+      ),
+      GoRoute(
+        path: _introPath,
+        pageBuilder: (context, state) =>
+            NoTransitionPage(key: state.pageKey, child: const IntroScreen()),
+      ),
+      GoRoute(
         path: '/login',
         name: 'login',
-        builder: (context, state) => const LoginScreen(),
+        redirect: (context, state) => _introPath,
       ),
       GoRoute(
         path: '/no-access',
@@ -166,12 +190,22 @@ GoRouter buildAppRouter(ProviderContainer container) {
       ),
     ],
   );
-}
-
-/// Provider so the router can be accessed from anywhere in the widget tree.
-final appRouterProvider = Provider<GoRouter>((ref) {
-  final container = ProviderScope.containerOf(
-    _rootNavigatorKey.currentContext!,
-  );
-  return buildAppRouter(container);
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
+  return router;
 });
+
+Uri _splashDestination(Uri splashUri) {
+  final destination = Uri.tryParse(splashUri.queryParameters['from'] ?? '');
+  if (destination == null ||
+      destination.hasScheme ||
+      destination.hasAuthority ||
+      !destination.path.startsWith('/') ||
+      destination.path.startsWith('//') ||
+      destination.path == _splashPath) {
+    return Uri(path: '/');
+  }
+  return destination;
+}

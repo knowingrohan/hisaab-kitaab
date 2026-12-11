@@ -1,13 +1,15 @@
 # Status
 
-Updated 2026-12-11 19:07 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-11 20:20 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
-Task 16 release preparation is ready on `feat/mvp-ledger`. A temporary key verified
-the Android release build, Internet permission, and certificate. Gradle also
-rejected a release build with missing signing credentials. The temporary key and
-APK were removed.
+This session finished the splash and the unified start screen (slides on top, phone and
+OTP sign-in below; the separate login screen is gone). On the Medium_Phone emulator the
+start screen and keyboard layout look right. The OTP step and post-sign-in routing were not
+tried on a device because hosted Supabase is inactive. `site/` (static HTML pages) is
+untracked and was left alone; ask the user whether it belongs in the repo. Release signing
+still needs the Play upload key.
 
 **Next step:** restore the hosted Supabase project `hodydebjtjejmhnctjlv`, then run
 `supabase migration list --linked` and the [duplicate queries](README.md#pre-migration-duplicate-checks).
@@ -22,7 +24,7 @@ State outside git:
 ## Now
 
 - Task 16 deployment and end-to-end smoke testing are pending on `feat/mvp-ledger`.
-- Local checks passed: 131 pgTAP, 58 Deno tests, 53 Flutter tests, `flutter analyze`,
+- Local checks passed: 131 pgTAP, 58 Deno tests, 59 Flutter tests, `flutter analyze`,
   Next.js production build, and duplicate queries against the seed data.
 
 ## Next
@@ -52,6 +54,8 @@ State outside git:
 
 ## Not verified
 
+- Splash handoff on Android 11 and earlier, and with a live signed-in session.
+- Start screen OTP step, resend timer and role routing after sign-in on a device.
 - Bill page on a real phone from a real SMS link, and with a real Zoho link and PDF.
 - Task 14 billing UI on a device: confirm dialog, live results via realtime, Retry failed,
   staff society scoping.

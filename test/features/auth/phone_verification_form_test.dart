@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
-import 'package:hisaab_kitaab/features/auth/presentation/login_screen.dart';
+import 'package:hisaab_kitaab/features/auth/presentation/phone_verification_form.dart';
 
 class _FakeAuth extends StateNotifier<HKAuthState> implements AuthNotifier {
   _FakeAuth() : super(const HKAuthUnauthenticated());
@@ -25,6 +25,15 @@ class _FakeAuth extends StateNotifier<HKAuthState> implements AuthNotifier {
   Future<void> signOut() async {}
 }
 
+Widget _formHost() => Scaffold(
+  body: SingleChildScrollView(
+    child: PhoneVerificationForm(
+      phoneFocus: FocusNode(),
+      onVerificationStepChanged: (_) {},
+    ),
+  ),
+);
+
 void main() {
   testWidgets('invalid number shows error and never calls the notifier', (
     tester,
@@ -33,7 +42,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [authProvider.overrideWith((ref) => fake)],
-        child: const MaterialApp(home: LoginScreen()),
+        child: MaterialApp(home: _formHost()),
       ),
     );
 
@@ -47,10 +56,12 @@ void main() {
 
   Future<_FakeAuth> pump(WidgetTester tester) async {
     final fake = _FakeAuth();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [authProvider.overrideWith((ref) => fake)],
-      child: const MaterialApp(home: LoginScreen()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authProvider.overrideWith((ref) => fake)],
+        child: MaterialApp(home: _formHost()),
+      ),
+    );
     return fake;
   }
 
@@ -67,8 +78,9 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('number is read-only after send and Change number resets',
-      (tester) async {
+  testWidgets('sending swaps in the code field and Change number resets', (
+    tester,
+  ) async {
     final fake = await pump(tester);
     fake.gate.complete();
 
@@ -77,8 +89,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(tester.widget<TextField>(find.byType(TextField).first).readOnly,
-        isTrue);
+    expect(find.text('Mobile number'), findsNothing);
+    expect(find.text('6-digit code'), findsOneWidget);
     await tester.tap(find.text('Change number'));
     await tester.pump();
 

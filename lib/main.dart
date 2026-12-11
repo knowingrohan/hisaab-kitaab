@@ -20,17 +20,10 @@ void main() async {
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 
-  GoogleFonts.config.allowRuntimeFetching = true;
+  GoogleFonts.config.allowRuntimeFetching = false;
 
-  await SentryFlutter.init(
-    (options) {
-      options.dsn = _sentryDsn;
-      options.tracesSampleRate = 0.2;
-    },
-    appRunner: () => runApp(
-      const ProviderScope(
-        child: HisaabKitaabApp(),
-      ),
-    ),
-  );
+  await SentryFlutter.init((options) {
+    options.dsn = _sentryDsn;
+    options.tracesSampleRate = 0.2;
+  }, appRunner: () => runApp(const ProviderScope(child: HisaabKitaabApp())));
 }
