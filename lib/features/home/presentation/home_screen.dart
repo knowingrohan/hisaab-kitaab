@@ -111,6 +111,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               trailing: [
                 if (overdueCount > 0) _OverdueBadge(count: overdueCount),
+                if (role is AdminRole || role is StaffRole)
+                  HKHeaderIconButton(
+                    icon: Icons.assessment_outlined,
+                    onPressed: () => context.push('/report'),
+                    tooltip: 'Ledger report',
+                  ),
                 if (role is AdminRole)
                   HKHeaderIconButton(
                     icon: Icons.settings_outlined,

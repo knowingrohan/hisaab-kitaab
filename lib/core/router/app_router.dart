@@ -14,6 +14,7 @@ import 'package:hisaab_kitaab/features/home/presentation/home_screen.dart';
 import 'package:hisaab_kitaab/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:hisaab_kitaab/features/payment/presentation/record_payment_screen.dart';
 import 'package:hisaab_kitaab/features/reminders/presentation/overdue_reminders_screen.dart';
+import 'package:hisaab_kitaab/features/report/presentation/report_screen.dart';
 import 'package:hisaab_kitaab/features/customer_detail/presentation/pdf_report_screen.dart';
 import 'package:hisaab_kitaab/features/customer_home/presentation/customer_home_screen.dart';
 import 'package:hisaab_kitaab/features/settings/presentation/pending_customers_screen.dart';
@@ -121,6 +122,11 @@ GoRouter buildAppRouter(ProviderContainer container) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: 'report',
+            name: 'ledgerReport',
+            builder: (context, state) => const ReportScreen(),
           ),
           GoRoute(
             path: 'add-entry',

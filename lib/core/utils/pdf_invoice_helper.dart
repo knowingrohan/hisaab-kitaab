@@ -1,4 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart'
+    show DateTimeRange, TextPainter, TextSpan, TextStyle;
 
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
@@ -6,8 +11,10 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:hisaab_kitaab/core/models/customer.dart';
+import 'package:hisaab_kitaab/core/models/report_row.dart';
 import 'package:hisaab_kitaab/core/models/transaction_item.dart';
 import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
+import 'package:hisaab_kitaab/features/report/report_summary.dart';
 
 class PdfInvoiceHelper {
   static final _primary = PdfColor.fromInt(0xFF003886);
@@ -313,5 +320,187 @@ class PdfInvoiceHelper {
     final file = File('${dir.path}/$name');
     await file.writeAsBytes(bytes);
     return file;
+  }
+}
+
+
+const _ledgerColumnWidths = [76.0, 124.0, 49.0, 142.0, 62.0, 70.0, 254.0];
+const _ledgerCellPadding = 5.0;
+const _ledgerCellFontSize = 9.0;
+
+Future<Uint8List> buildLedgerReportPdf(
+  List<ReportRow> rows, {
+  required DateTimeRange range,
+  String? societyName,
+}) async {
+  final regular = pw.Font.helvetica();
+  final bold = pw.Font.helveticaBold();
+  final totals = summarizeReport(rows);
+  final dates = DateFormat('d MMM yyyy', 'en_US');
+  final doc = pw.Document(title: 'Ledger report');
+  final period = '${dates.format(range.start)} - ${dates.format(range.end)}';
+  final bodyStyle = pw.TextStyle(font: regular, fontSize: _ledgerCellFontSize);
+  final scope = await _ledgerPdfText(societyName ?? 'All societies', 740, bodyStyle);
+  final data = <List<pw.Widget>>[];
+  for (final row in rows) {
+    final values = [
+      dates.format(row.onDate),
+      row.societyName,
+      row.flatNumber,
+      row.name,
+      row.typeLabel,
+      'Rs ${row.amount}',
+      row.note ?? '',
+    ];
+    final cells = <List<pw.Widget>>[];
+    var rowCount = 1;
+    for (var column = 0; column < values.length; column++) {
+      final parts = await _ledgerPdfText(
+        values[column],
+        _ledgerColumnWidths[column] - _ledgerCellPadding * 2,
+        bodyStyle,
+        alignRight: column == 5,
+      );
+      cells.add(parts);
+      if (parts.length > rowCount) rowCount = parts.length;
+    }
+    for (var part = 0; part < rowCount; part++) {
+      data.add([
+        for (final cell in cells)
+          part < cell.length ? cell[part] : pw.SizedBox(),
+      ]);
+    }
+  }
+
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4.landscape,
+      margin: const pw.EdgeInsets.all(32),
+      // Even tables with long notes can continue beyond the default page limit.
+      maxPages: data.length + scope.length + 2,
+      header: (context) => pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: 12),
+        child: PdfInvoiceHelper._headerBand(
+          businessName: 'Ledger report',
+          label: 'SANTHE LEDGER',
+          subtitle: null,
+          date: period,
+          bold: bold,
+          regular: regular,
+        ),
+      ),
+      footer: (context) => pw.Align(
+        alignment: pw.Alignment.centerRight,
+        child: pw.Text(
+          'Page ${context.pageNumber} of ${context.pagesCount}',
+          style: bodyStyle,
+        ),
+      ),
+      build: (context) => [
+        ...scope,
+        pw.SizedBox(height: 8),
+        pw.Row(
+          children: [
+            PdfInvoiceHelper._balanceTile(
+              'You Gave', 'Rs ${totals.gave}', PdfInvoiceHelper._error, bold, regular,
+            ),
+            pw.SizedBox(width: 12),
+            PdfInvoiceHelper._balanceTile(
+              'You Got', 'Rs ${totals.got}', PdfInvoiceHelper._green, bold, regular,
+            ),
+            pw.SizedBox(width: 12),
+            PdfInvoiceHelper._balanceTile(
+              'Net', 'Rs ${totals.net}', PdfInvoiceHelper._primary, bold, regular,
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 14),
+        if (rows.isEmpty)
+          pw.Text('No transactions in this period.', style: bodyStyle)
+        else
+          pw.TableHelper.fromTextArray(
+            headers: const ['Date', 'Society', 'Flat', 'Name', 'Type', 'Amount', 'Note'],
+            data: data,
+            columnWidths: {
+              for (final (index, width) in _ledgerColumnWidths.indexed)
+                index: pw.FixedColumnWidth(width),
+            },
+            cellPadding: const pw.EdgeInsets.all(_ledgerCellPadding),
+            headerStyle: pw.TextStyle(font: bold, fontSize: 9, color: PdfColors.white),
+            headerDecoration: pw.BoxDecoration(color: PdfInvoiceHelper._primary),
+            headerAlignment: pw.Alignment.centerLeft,
+            cellAlignments: const {5: pw.Alignment.centerRight},
+            oddRowDecoration: pw.BoxDecoration(color: PdfInvoiceHelper._rowAlt),
+            border: pw.TableBorder.all(color: PdfInvoiceHelper._border, width: 0.5),
+          ),
+      ],
+    ),
+  );
+  return doc.save();
+}
+
+final _nonPdfText = RegExp(r'[^ -~\xa0-\xff]');
+
+Future<List<pw.Widget>> _ledgerPdfText(
+  String value,
+  double width,
+  pw.TextStyle bodyStyle, {
+  bool alignRight = false,
+}) async {
+  if (!_nonPdfText.hasMatch(value) && value.length * _ledgerCellFontSize <= width) {
+    return [
+      pw.Text(
+        value,
+        style: bodyStyle,
+        textAlign: alignRight ? pw.TextAlign.right : pw.TextAlign.left,
+      ),
+    ];
+  }
+
+  // Flutter shapes scripts the built-in PDF font cannot display. Split at
+  // whole lines so even a very long field fits into consecutive table rows.
+  final painter = TextPainter(
+    text: TextSpan(
+      text: value,
+      style: const TextStyle(color: ui.Color(0xFF1A1C1C), fontSize: _ledgerCellFontSize),
+    ),
+    textDirection: ui.TextDirection.ltr,
+  )..layout(maxWidth: width);
+  try {
+    const scale = 3.0;
+    const linesPerRow = 8;
+    final lines = painter.computeLineMetrics();
+    final result = <pw.Widget>[];
+    for (var start = 0; start < lines.length; start += linesPerRow) {
+      final top = start == 0 ? 0.0 : lines[start - 1].baseline + lines[start - 1].descent;
+      final next = start + linesPerRow;
+      final bottom = next >= lines.length
+          ? painter.height
+          : lines[next - 1].baseline + lines[next - 1].descent;
+      final height = bottom - top;
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder)..scale(scale, scale);
+      painter.paint(canvas, ui.Offset(0, -top));
+      final picture = recorder.endRecording();
+      try {
+        final image = await picture.toImage((width * scale).ceil(), (height * scale).ceil());
+        try {
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          if (bytes == null) throw StateError('Could not render report text');
+          result.add(pw.Image(
+            pw.MemoryImage(bytes.buffer.asUint8List()),
+            width: width,
+            height: height,
+          ));
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        picture.dispose();
+      }
+    }
+    return result;
+  } finally {
+    painter.dispose();
   }
 }

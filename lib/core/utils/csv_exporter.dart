@@ -6,7 +6,31 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:hisaab_kitaab/core/models/customer.dart';
+import 'package:hisaab_kitaab/core/models/report_row.dart';
 import 'package:hisaab_kitaab/core/models/transaction_item.dart';
+
+String reportToCsv(List<ReportRow> report) {
+  final dateFormat = DateFormat('yyyy-MM-dd', 'en_US');
+  final rows = [
+    ['Date', 'Society', 'Flat', 'Name', 'Type', 'Amount', 'Note'],
+    for (final row in report)
+      [
+        dateFormat.format(row.onDate),
+        _spreadsheetText(row.societyName),
+        _spreadsheetText(row.flatNumber),
+        _spreadsheetText(row.name),
+        row.kind,
+        row.amount,
+        _spreadsheetText(row.note ?? ''),
+      ],
+  ];
+  return '\uFEFF${const ListToCsvConverter().convert(rows)}';
+}
+
+final _formulaPrefix = RegExp(r'^(\s*[=+\-@＝＋－＠]|[\t\r\n])');
+
+String _spreadsheetText(String value) =>
+    _formulaPrefix.hasMatch(value) ? "'$value" : value;
 
 class CsvExporter {
   // ── All-customers summary export ──────────────────────────────────────────
