@@ -51,6 +51,21 @@ State outside git:
 - `excel` pins `archive` 3.x; revisit when `excel` moves to archive 4.
 - MSG91 bill variables and the Meta bill template order are guesses until approved.
 - Bill PDF uses built-in fonts: Hindi text and ₹ print as "?" / "Rs".
+- Found while capturing Play screenshots (2026-12-11, emulator):
+  - Amount fields accept letters: "10 shirts, 5 pants" went into the Add Entry
+    amount box. `entry_edit_sheet.dart:307`, `add_items_sheet.dart:254` and
+    `record_payment_screen.dart:183` set a number keyboard only; add
+    `FilteringTextInputFormatter.digitsOnly`.
+  - The transaction history shows "12:00 AM" on every past row (`transaction_table.dart:268`
+    formats `hh:mm a`). `entry_date` is a date with no time, so drop the time.
+  - Phones show raw as "919876543210" on customer detail and Overdue; format as
+    "+91 98765 43210".
+  - Customer cards say "Added by Unknown" when `createdByName` is null
+    (`customer_card.dart:119`); hide the line instead.
+  - Record Payment: one tap on "Online" did not switch the mode away from Cash. Not
+    confirmed; it may have been a tap timing issue.
+  - Home header: the business name wraps to 2 lines next to 4 icon buttons, which looks
+    crowded.
 
 ## Not verified
 
