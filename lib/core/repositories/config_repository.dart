@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/supabase/supabase_tables.dart';
 
 class AppConfig {
@@ -25,15 +26,15 @@ class AppConfig {
   final String? whatsappTemplate;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
-        ownerName: json['owner_name'] as String? ?? '',
-        businessName: json['business_name'] as String? ?? '',
-        thresholdAmount: json['threshold_amount'] as int? ?? 200,
-        language: json['language'] as String? ?? 'en',
-        appLockEnabled: json['app_lock_enabled'] as bool? ?? false,
-        upiId: json['upi_id'] as String?,
-        phone: json['phone'] as String?,
-        whatsappTemplate: json['whatsapp_template'] as String?,
-      );
+    ownerName: json['owner_name'] as String? ?? '',
+    businessName: json['business_name'] as String? ?? '',
+    thresholdAmount: json['threshold_amount'] as int? ?? 200,
+    language: json['language'] as String? ?? 'en',
+    appLockEnabled: json['app_lock_enabled'] as bool? ?? false,
+    upiId: json['upi_id'] as String?,
+    phone: json['phone'] as String?,
+    whatsappTemplate: json['whatsapp_template'] as String?,
+  );
 
   AppConfig copyWith({
     String? ownerName,
@@ -44,17 +45,16 @@ class AppConfig {
     String? upiId,
     String? phone,
     String? whatsappTemplate,
-  }) =>
-      AppConfig(
-        ownerName: ownerName ?? this.ownerName,
-        businessName: businessName ?? this.businessName,
-        thresholdAmount: thresholdAmount ?? this.thresholdAmount,
-        language: language ?? this.language,
-        appLockEnabled: appLockEnabled ?? this.appLockEnabled,
-        upiId: upiId ?? this.upiId,
-        phone: phone ?? this.phone,
-        whatsappTemplate: whatsappTemplate ?? this.whatsappTemplate,
-      );
+  }) => AppConfig(
+    ownerName: ownerName ?? this.ownerName,
+    businessName: businessName ?? this.businessName,
+    thresholdAmount: thresholdAmount ?? this.thresholdAmount,
+    language: language ?? this.language,
+    appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+    upiId: upiId ?? this.upiId,
+    phone: phone ?? this.phone,
+    whatsappTemplate: whatsappTemplate ?? this.whatsappTemplate,
+  );
 }
 
 class ConfigRepository {
@@ -78,9 +78,7 @@ class ConfigRepository {
   }
 
   Future<void> upsert(Map<String, dynamic> updates) async {
-    await _client
-        .from(SupabaseTables.appConfig)
-        .upsert({'id': 1, ...updates});
+    await _client.from(SupabaseTables.appConfig).upsert({'id': 1, ...updates});
   }
 }
 
@@ -88,7 +86,15 @@ final configRepositoryProvider = Provider<ConfigRepository>((ref) {
   return ConfigRepository(Supabase.instance.client);
 });
 
+/// Re-subscribes when the signed-in user changes: RLS hides app_config from
+/// signed-out reads, so a stream opened before login would stay empty.
 final appConfigProvider = StreamProvider<AppConfig?>((ref) {
+  final userId = ref.watch(
+    authProvider.select(
+      (auth) => auth is HKAuthAuthenticated ? auth.user.id : null,
+    ),
+  );
+  if (userId == null) return const Stream.empty();
   return ref.watch(configRepositoryProvider).watchConfig();
 });
 
