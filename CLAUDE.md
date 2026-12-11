@@ -123,17 +123,22 @@ SUPABASE_ANON_KEY=your-anon-key
 ## Development Status
 
 Read `STATUS.md` first: it says where the project is and what comes next. When asked
-"where are we" or "what's next", answer from it, checking anything marked not verified.
+"where are we" or "what's next", start from its **Handoff** note, then the rest of the
+file, checking anything marked not verified.
 Approved design (pending): `docs/superpowers/specs/2026-12-11-mvp-ledger-design.md`.
 
 ## Session End (required)
 
-Before ending a session, or when the user says they are wrapping up, update both files
-and include them in the session's last commit:
+Before ending a session, or when the user says "end session" or that they are wrapping
+up, update both files and include them in the session's last commit:
 
 1. `DEVLOG.md` — add a row to the Session Log: date and time (`YYYY-MM-DD HH:MM`), what
    changed in code, schema, config or docs, and the commit or branch. Facts only.
 2. `STATUS.md` — rewrite it to the current state, keeping these sections:
+   - **Handoff** (first section): a note to the next session. It covers what this
+     session did, where it stopped mid-task, the exact next step, and any state that
+     lives outside git (running emulator, local `.env` target, open browser tabs,
+     waiting on the client). Replace it entirely each session; never append.
    - **Now**: what is in progress, on which branch, and what is blocked on whom
    - **Next**: the ordered next steps toward go-live
    - **Bugs and requests**: open bugs and client requests not yet done
