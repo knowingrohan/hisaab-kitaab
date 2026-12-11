@@ -1,0 +1,107 @@
+begin;
+select plan(24);
+
+-- Test society T with four residents: 600 (phone), 150 (phone), 300 (no phone), 400 (billed 2 h ago).
+insert into societies (id, name, sort_order) values ('60000000-0000-0000-0000-000000000001', 'Bill Test', 99);
+insert into customers (id, name, flat_number, society_id, phone) values
+  ('61000000-0000-0000-0000-000000000001', 'Six Hundred', 'T-1', '60000000-0000-0000-0000-000000000001', '9800000001'),
+  ('61000000-0000-0000-0000-000000000002', 'One Fifty',   'T-2', '60000000-0000-0000-0000-000000000001', '9800000002'),
+  ('61000000-0000-0000-0000-000000000003', 'No Phone',    'T-3', '60000000-0000-0000-0000-000000000001', null),
+  ('61000000-0000-0000-0000-000000000004', 'Billed',      'T-4', '60000000-0000-0000-0000-000000000001', '9800000004');
+insert into entries (customer_id, created_by, total_amount, entry_date)
+select id, '00000000-0000-0000-0000-000000000000', amt, current_date
+from (values ('61000000-0000-0000-0000-000000000001'::uuid, 600), ('61000000-0000-0000-0000-000000000002'::uuid, 150),
+             ('61000000-0000-0000-0000-000000000003'::uuid, 300), ('61000000-0000-0000-0000-000000000004'::uuid, 400)) v(id, amt);
+insert into bills (customer_id, amount, status, link_status, created_at)
+values ('61000000-0000-0000-0000-000000000004', 400, 'sent_whatsapp', 'open', now() - interval '2 hours');
+update app_config set threshold_amount = 200;
+select vault.create_secret('http://127.0.0.1:54321', 'project_url')
+  where not exists (select 1 from vault.secrets where name = 'project_url');
+select vault.create_secret('test-key', 'service_role_key')
+  where not exists (select 1 from vault.secrets where name = 'service_role_key');
+select set_config('t.q0', (select count(*) from net.http_request_queue)::text, true);
+
+-- Admin starts a batch for society T.
+select tests.as_user('919999900002');
+select set_config('t.b1', start_bill_batch('70000000-0000-0000-0000-000000000001',
+  '60000000-0000-0000-0000-000000000001')::text, true);
+select results_eq(
+  $$select c.flat_number, b.status, b.amount, coalesce(b.failure_reason, '')
+    from bills b join customers c on c.id = b.customer_id
+    where b.batch_id = current_setting('t.b1')::uuid order by c.flat_number$$,
+  $$values ('T-1'::text, 'queued'::text, 600, ''::text),
+           ('T-3', 'skipped', 300, 'No phone number'),
+           ('T-4', 'skipped', 400, 'Billed in the last 24 hours')$$,
+  'batch queues 600, skips no-phone and recently billed, ignores below threshold');
+select is(start_bill_batch('70000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001'),
+  current_setting('t.b1')::uuid, 'same client request id returns the same batch');
+select is((select count(*) from bills where customer_id::text like '61000000%'), 4::bigint,
+  'repeat call creates no new bills');
+select is(current_setting('t.q0')::bigint + 1, (select count(*) from net.http_request_queue), 'worker kicked once');
+select results_eq(
+  $$select status, count, total from bill_batch_summary(current_setting('t.b1')::uuid) order by status$$,
+  $$values ('queued'::text, 1, 600), ('skipped', 2, 700)$$, 'batch summary');
+select is((select count(*) from bills where customer_id::text like '61000000%'), 4::bigint, 'admin reads bills');
+select throws_ok($$insert into bills (customer_id, amount, status) values
+  ('61000000-0000-0000-0000-000000000002', 1, 'queued')$$, '42501', null, 'admin cannot insert bills directly');
+select tests.reset_role();
+
+-- Staff A (society Klassik).
+select tests.as_user('919999900011'); select is(get_my_role(), 'staff', 'staff A linked');
+select throws_ok($$select start_bill_batch(gen_random_uuid(), '10000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'staff without send_bills cannot start a batch');
+select tests.reset_role();
+update staff set permissions = permissions || '{"send_bills": true}' where phone = '919999900011';
+select tests.as_user('919999900011');
+select throws_ok($$select start_bill_batch(gen_random_uuid(), '60000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'staff cannot bill another society');
+select throws_ok($$select start_bill_batch(gen_random_uuid(), null, '61000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'staff cannot bill a resident of another society');
+select throws_ok($$select start_bill_batch(gen_random_uuid(), null)$$,
+  '42501', null, 'staff cannot bill all societies');
+select is((select count(*) from bills where customer_id::text like '61000000%'), 0::bigint,
+  'staff cannot read other society bills');
+select throws_ok($$select retry_failed_bills(current_setting('t.b1')::uuid)$$,
+  '42501', null, 'staff cannot retry another society batch');
+select tests.reset_role();
+
+-- Worker queue.
+select tests.as_user('919999900002');
+select throws_ok($$select * from claim_bills(1)$$, '42501', null, 'clients cannot claim bills');
+select throws_ok($$select mark_sms_sent(gen_random_uuid())$$, '42501', null, 'clients cannot mark SMS sent');
+select tests.reset_role();
+select tests.as_service();
+select results_eq($$select status, attempts from claim_bills(1)$$, $$values ('sending'::text, 1)$$,
+  'first claim takes the oldest queued bill');
+select is((select count(*) from claim_bills(1)), 0::bigint, 'second claim finds nothing left to claim');
+select set_config('t.sms', (select id from bills where batch_id = current_setting('t.b1')::uuid and status = 'sending')::text, true);
+select is(mark_sms_sent(current_setting('t.sms')::uuid), true, 'first SMS mark wins');
+select is(mark_sms_sent(current_setting('t.sms')::uuid), false, 'second SMS mark loses');
+select tests.reset_role();
+
+-- Retry re-queues failures only.
+update bills set status = 'failed', failure_reason = 'x' where id = current_setting('t.sms')::uuid;
+select tests.as_user('919999900002');
+select is(retry_failed_bills(current_setting('t.b1')::uuid), 1, 'retry re-queues the failed bill');
+select tests.reset_role();
+
+-- Single-customer mode bills any positive balance; within 24 h it is skipped.
+select tests.as_user('919999900002');
+select set_config('t.b2', start_bill_batch('70000000-0000-0000-0000-000000000002', null,
+  '61000000-0000-0000-0000-000000000002')::text, true);
+select results_eq($$select status, amount from bills where batch_id = current_setting('t.b2')::uuid$$,
+  $$values ('queued'::text, 150)$$, 'single customer below threshold is queued');
+select tests.reset_role();
+
+-- Cash cancels open links; online does not.
+insert into payments (customer_id, created_by, amount, mode, payment_date)
+values ('61000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 50, 'online', current_date);
+select is((select link_status from bills where customer_id = '61000000-0000-0000-0000-000000000004' and batch_id is null),
+  'open', 'online payment leaves the link open');
+insert into payments (customer_id, created_by, amount, mode, payment_date)
+values ('61000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 50, 'cash', current_date);
+select is((select link_status from bills where customer_id = '61000000-0000-0000-0000-000000000004' and batch_id is null),
+  'cancel_requested', 'cash payment requests link cancellation');
+
+select * from finish();
+rollback;
