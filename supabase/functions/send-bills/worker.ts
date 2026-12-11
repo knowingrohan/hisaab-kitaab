@@ -1,6 +1,7 @@
 // Send-bills worker logic. All I/O is injected (see index.ts) so it can be tested with fakes.
 import type { MetaResult } from "../_shared/meta.ts";
 import type { SmsResult } from "../_shared/msg91.ts";
+import { sendBillSms } from "../_shared/bill_sms.ts";
 import { safeEqual } from "../_shared/verify.ts";
 import type { BillPdfInput, BillPdfRow } from "../_shared/bill_pdf.ts";
 
@@ -171,23 +172,9 @@ async function uploadPdf(bill: Bill, amount: number, customer: Customer, deps: W
 }
 
 async function sendSmsOnce(bill: Bill, amount: number, phone: string, waReason: string, deps: WorkerDeps): Promise<BillOutcome> {
-  if (!(await deps.db.markSmsSent(bill.id))) {
-    await deps.db.updateBill(bill.id, { status: "failed", failure_reason: `WhatsApp: ${waReason}; SMS: already attempted` });
-    return "failed";
-  }
-  const sms = await deps.sms(phone, deps.config.smsTemplateId, {
-    amount: String(amount),
-    url: `${deps.config.billPageBase}?${bill.token}`, // DLT: the dynamic part goes after '?'
-  });
-  if (sms.ok) {
-    await deps.db.updateBill(bill.id, { status: "sent_sms", failure_reason: null });
-    return "sent_sms";
-  }
-  await deps.db.updateBill(bill.id, {
-    status: "failed",
-    failure_reason: `WhatsApp: ${waReason}; SMS: ${sms.reason}`,
-    ...(sms.unsure ? {} : { sms_sent_at: null }), // definitely not sent: a retry may send it
-  });
+  const outcome = await sendBillSms(bill, amount, phone, waReason, deps);
+  if (outcome) return outcome;
+  await deps.db.updateBill(bill.id, { status: "failed", failure_reason: `WhatsApp: ${waReason}; SMS: already attempted` });
   return "failed";
 }
 

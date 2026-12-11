@@ -427,3 +427,7 @@ secret = "env(GOOGLE_CLIENT_SECRET)"
 # send-bills checks the service-role bearer itself (works with JWT and non-JWT secret keys).
 [functions.send-bills]
 verify_jwt = false
+
+# Meta calls this without a JWT; the handler checks X-Hub-Signature-256 itself.
+[functions.whatsapp-webhook]
+verify_jwt = false
