@@ -317,7 +317,7 @@ flutter run --dart-define=SENTRY_DSN=https://your-key@sentry.io/your-project-id
 # Debug APK
 flutter build apk --debug
 
-# Release APK (requires signing config in android/app/build.gradle)
+# Release APK (signed with the upload key from android/key.properties)
 flutter build apk --release
 
 # Release APK with Sentry crash monitoring
@@ -326,6 +326,26 @@ flutter build apk --release --dart-define=SENTRY_DSN=https://your-key@sentry.io/
 # App Bundle (for Play Store)
 flutter build appbundle --release --dart-define=SENTRY_DSN=https://your-key@sentry.io/your-project-id
 ```
+
+### Release signing
+
+1. Use the registered upload key if the app already has one in Play Console. For the first upload, generate it with
+   `keytool -genkeypair -v -keystore ~/santhe-release.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias santhe`.
+2. Create `android/key.properties` (gitignored):
+   ```
+   storePassword=<store password>
+   keyPassword=<key password>
+   keyAlias=santhe
+   storeFile=/Users/<you>/santhe-release.jks
+   ```
+3. Save the `.jks` file and both passwords in the owner's secure backup before uploading. Keep `android/key.properties` private to the build machine.
+4. Check that the app's `.env` points to the intended hosted Supabase project with its anon key. Flutter includes this file in the app bundle, so it must contain only public client settings.
+5. Build the release APK and verify it with the Android SDK build tools:
+   ```bash
+   aapt dump permissions build/app/outputs/flutter-apk/app-release.apk
+   apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+   ```
+   Check that permissions include `android.permission.INTERNET` and the SHA-256 fingerprint matches the upload key. Gradle requires the upload signing configuration for release builds.
 
 > **Note:** If `SENTRY_DSN` is not provided, Sentry runs in no-op mode — no crash reports are sent and the app works normally.
 
@@ -427,11 +447,48 @@ All data lives in Supabase (PostgreSQL). Schema is in `supabase/migrations/`. Ro
 
 ### Supabase (required)
 
-1. Create a project at [supabase.com](https://supabase.com)
-2. Copy **Project URL** and **anon key** → add to `.env`
-3. Run `supabase db push` to apply migrations
-4. Configure Google OAuth (see Setup step 4)
-5. Update `supabase/seed.sql` line 16: replace the placeholder email with the real owner's email
+Use the existing Hisaab Kitaab project or create one at [supabase.com](https://supabase.com). Add its project URL and anon key to the Flutter release `.env`. Then follow the deployment steps below.
+
+### Deploying the backend
+
+1. Restore the hosted project if paused. Run `supabase link --project-ref <ref>` and `supabase migration list --linked`. If the project already has `customers` and `staff` tables, run the [duplicate checks below](#pre-migration-duplicate-checks) and resolve any matches. Then run `supabase db push`.
+2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel for the same hosted project. Deploy from `web/` when the linked Vercel project's root is `.`. Use the deployed domain in `BILL_PAGE_BASE=https://<domain>/b`.
+3. Prepare a release env file outside the repository with real values for the variables in `supabase/functions/.env.example`. Upload it with `supabase secrets set --env-file <release-env-file>`.
+4. `supabase functions deploy send-sms-hook send-bills whatsapp-webhook zoho-webhook --no-verify-jwt`
+   (each function checks its own signature or the service key).
+5. Dashboard: enable the phone provider, point the Send SMS hook at `…/functions/v1/send-sms-hook`
+   with `SEND_SMS_HOOK_SECRET`, add test numbers, and create vault secrets `project_url` and
+   `service_role_key` (billing does not run without them). Ensure the owner's normalized phone
+   number is registered in `public.admins` before testing sign-in.
+6. Meta: webhook URL `…/functions/v1/whatsapp-webhook`, verify token `META_VERIFY_TOKEN`.
+7. Zoho Payments: webhook URL `…/functions/v1/zoho-webhook`, event `payment_link.paid`,
+   secret `ZOHO_WEBHOOK_SECRET`.
+
+#### Pre-migration duplicate checks
+
+Run both queries in the hosted SQL editor. The staff query mirrors the phone migration and works before `normalize_phone` is installed.
+
+```sql
+select society_id, lower(trim(flat_number)) as flat, count(*)
+from public.customers
+where is_active
+group by 1, 2
+having count(*) > 1;
+
+with staff_digits as (
+  select phone, regexp_replace(phone, '\D', '', 'g') as digits
+  from public.staff
+)
+select case
+  when digits ~ '^[6-9][0-9]{9}$' then '91' || digits
+  when digits ~ '^0[6-9][0-9]{9}$' then '91' || substr(digits, 2)
+  when digits ~ '^91[6-9][0-9]{9}$' then digits
+  else phone
+end as migrated_phone, count(*)
+from staff_digits
+group by 1
+having count(*) > 1;
+```
 
 ### Sentry Crash Monitoring (optional)
 
