@@ -359,10 +359,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _inlineLabel('Alert Threshold'),
+                      _inlineLabel('Minimum due'),
                       const SizedBox(height: 4),
                       Text(
-                        'Mark customer overdue above this amount',
+                        'Residents owing this much or more are overdue and get bills',
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textSub,

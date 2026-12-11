@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
+import 'package:hisaab_kitaab/core/auth/user_role.dart';
 import 'package:hisaab_kitaab/core/models/customer.dart';
+import 'package:hisaab_kitaab/core/repositories/billing_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/upi_helper.dart';
 import 'package:hisaab_kitaab/core/utils/whatsapp_helper.dart';
+import 'package:hisaab_kitaab/features/reminders/presentation/bill_results_sheet.dart';
 import 'package:hisaab_kitaab/features/reminders/providers/reminder_providers.dart';
 
 // Amber-orange gradient colors (overdue screen only)
@@ -22,7 +26,9 @@ class OverdueRemindersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final overdueAsync = ref.watch(overdueCustomersProvider);
     final config = ref.watch(appConfigProvider).valueOrNull;
-    final threshold = config?.thresholdAmount ?? 200;
+    final threshold = ref.watch(alertThresholdProvider);
+    final role = ref.watch(currentRoleProvider);
+    final societyId = role is StaffRole ? role.societyId : null;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -30,7 +36,7 @@ class OverdueRemindersScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
         data: (overdue) {
-          final withPhone = overdue.where(_hasPhone).toList();
+          final preview = billingPreview(overdue);
           final totalDue = overdue.fold(0, (sum, c) => sum + c.balance);
           final maxBalance = overdue.isEmpty
               ? 1
@@ -46,20 +52,24 @@ class OverdueRemindersScreen extends ConsumerWidget {
           return Column(
             children: [
               _AmberHeader(
+                threshold: threshold,
                 overdueCount: overdue.length,
                 totalDue: totalDue,
-                canRemindCount: withPhone.length,
-                onSendAll: withPhone.isEmpty
-                    ? null
-                    : () => _sendAll(context, withPhone, config),
+                preview: preview,
+                onSendBills: canSendBills(role) && preview.count > 0
+                    ? () => confirmAndSendBills(
+                        context,
+                        preview: preview,
+                        societyId: societyId,
+                      )
+                    : null,
                 onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: overdue.isEmpty
                     ? _emptyState(context)
                     : ListView.builder(
-                        padding:
-                            const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                         itemCount: societies.length,
                         itemBuilder: (context, i) {
                           final society = societies[i];
@@ -86,14 +96,9 @@ class OverdueRemindersScreen extends ConsumerWidget {
     );
   }
 
-  static bool _hasPhone(CustomerWithBalance c) =>
-      c.phone != null && c.phone!.trim().isNotEmpty;
-
-  static String _buildMessage(
-    CustomerWithBalance customer,
-    AppConfig? config,
-  ) {
-    final template = config?.whatsappTemplate ??
+  static String _buildMessage(CustomerWithBalance customer, AppConfig? config) {
+    final template =
+        config?.whatsappTemplate ??
         'Namaste {customer_name}! Aapka pressing ka bill {amount} ho gaya hai. '
             'Kripya payment kar dein. - {business_name}';
     final businessName = config?.businessName ?? 'My Press Shop';
@@ -110,28 +115,6 @@ class OverdueRemindersScreen extends ConsumerWidget {
       businessName: businessName,
       upiLink: upiLink,
     );
-  }
-
-  static Future<void> _sendAll(
-    BuildContext context,
-    List<CustomerWithBalance> customers,
-    AppConfig? config,
-  ) async {
-    int sent = 0;
-    for (final customer in customers) {
-      final message = _buildMessage(customer, config);
-      final ok = await WhatsAppHelper.sendReminder(
-        phone: customer.phone!,
-        message: message,
-      );
-      if (ok) sent++;
-      await Future.delayed(const Duration(milliseconds: 600));
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sent reminders to $sent customers')),
-      );
-    }
   }
 
   Widget _emptyState(BuildContext context) {
@@ -167,10 +150,7 @@ class OverdueRemindersScreen extends ConsumerWidget {
             const Text(
               'No customers with overdue balances.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.textSub,
-              ),
+              style: TextStyle(fontSize: 14, color: AppColors.textSub),
             ),
           ],
         ),
@@ -183,18 +163,20 @@ class OverdueRemindersScreen extends ConsumerWidget {
 
 class _AmberHeader extends StatelessWidget {
   const _AmberHeader({
+    required this.threshold,
     required this.overdueCount,
     required this.totalDue,
-    required this.canRemindCount,
+    required this.preview,
     required this.onBack,
-    this.onSendAll,
+    this.onSendBills,
   });
 
+  final int threshold;
   final int overdueCount;
   final int totalDue;
-  final int canRemindCount;
+  final BillingPreview preview;
   final VoidCallback onBack;
-  final VoidCallback? onSendAll;
+  final VoidCallback? onSendBills;
 
   @override
   Widget build(BuildContext context) {
@@ -214,23 +196,18 @@ class _AmberHeader extends StatelessWidget {
           // Navigation row
           Row(
             children: [
-              _HeaderIconBtn(
-                icon: Icons.arrow_back_rounded,
-                onPressed: onBack,
-              ),
+              _HeaderIconBtn(icon: Icons.arrow_back_rounded, onPressed: onBack),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Overdue Reminders',
-                  style: TextStyle(
+                  'Overdue · minimum due ₹$threshold',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
                     fontSize: 18,
                   ),
                 ),
               ),
-              if (onSendAll != null)
-                _SendAllButton(onTap: onSendAll!, count: canRemindCount),
             ],
           ),
           const SizedBox(height: 20),
@@ -238,28 +215,51 @@ class _AmberHeader extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _SummaryBox(
-                  label: 'Overdue',
-                  value: '$overdueCount',
-                ),
+                child: _SummaryBox(label: 'Overdue', value: '$overdueCount'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _SummaryBox(label: 'Total Due', value: '₹$totalDue'),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _SummaryBox(
-                  label: 'Total Due',
-                  value: '₹$totalDue',
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SummaryBox(
-                  label: 'Can Remind',
-                  value: '$canRemindCount',
-                  icon: Icons.chat_bubble_outline,
+                  label: 'No phone',
+                  value: '${preview.noPhone}',
+                  icon: Icons.phone_disabled_outlined,
                 ),
               ),
             ],
           ),
+          if (preview.noPhone > 0) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${preview.noPhone} have no phone number (skipped)',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.85),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (onSendBills != null) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: _gradientDark,
+                ),
+                onPressed: onSendBills,
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: Text(
+                  'Send bill + payment link to ${preview.count}',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -267,11 +267,7 @@ class _AmberHeader extends StatelessWidget {
 }
 
 class _SummaryBox extends StatelessWidget {
-  const _SummaryBox({
-    required this.label,
-    required this.value,
-    this.icon,
-  });
+  const _SummaryBox({required this.label, required this.value, this.icon});
 
   final String label;
   final String value;
@@ -284,9 +280,7 @@ class _SummaryBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -305,7 +299,11 @@ class _SummaryBox extends StatelessWidget {
                 ),
               ),
               if (icon != null)
-                Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.8)),
+                Icon(
+                  icon,
+                  size: 14,
+                  color: Colors.white.withValues(alpha: 0.8),
+                ),
             ],
           ),
           const SizedBox(height: 2),
@@ -318,45 +316,6 @@ class _SummaryBox extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SendAllButton extends StatelessWidget {
-  const _SendAllButton({required this.onTap, required this.count});
-
-  final VoidCallback onTap;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.send_rounded, size: 14, color: Colors.white),
-            const SizedBox(width: 6),
-            Text(
-              'Send All ($count)',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -415,7 +374,10 @@ class _SocietyGroup extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(20),
@@ -495,13 +457,11 @@ class _OverdueCardState extends State<_OverdueCard> {
   _SendStatus _status = _SendStatus.idle;
 
   bool get _hasPhone =>
-      widget.customer.phone != null &&
-      widget.customer.phone!.trim().isNotEmpty;
+      widget.customer.phone != null && widget.customer.phone!.trim().isNotEmpty;
 
-  double get _balanceFraction =>
-      widget.maxBalance == 0
-          ? 0
-          : (widget.customer.balance / widget.maxBalance).clamp(0.0, 1.0);
+  double get _balanceFraction => widget.maxBalance == 0
+      ? 0
+      : (widget.customer.balance / widget.maxBalance).clamp(0.0, 1.0);
 
   @override
   Widget build(BuildContext context) {
@@ -754,9 +714,9 @@ class _OverdueCardState extends State<_OverdueCard> {
       setState(() => _status = _SendStatus.sent);
     } else {
       setState(() => _status = _SendStatus.idle);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open WhatsApp')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp')));
     }
   }
 

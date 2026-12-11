@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/auth/user_role.dart';
+import 'package:hisaab_kitaab/core/repositories/billing_repository.dart';
+import 'package:hisaab_kitaab/features/reminders/presentation/bill_results_sheet.dart';
 import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/models/transaction_item.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
@@ -128,6 +130,19 @@ class CustomerDetailScreen extends ConsumerWidget {
               _showTransactionSheet(context, ref, customer, entry),
           onSettings: () => _showSettingsSheet(context, customer),
           onReminder: () => _showReminderSheet(context, customer),
+          onSendBill: canSendBills(ref.watch(currentRoleProvider)) &&
+                  (customer.phone?.isNotEmpty ?? false) &&
+                  customer.balance > 0
+              ? () => confirmAndSendBills(
+                    context,
+                    preview: BillingPreview(
+                      count: 1,
+                      total: customer.balance,
+                      noPhone: 0,
+                    ),
+                    customerId: customerId,
+                  )
+              : null,
           onCall: customer.phone != null && customer.phone!.isNotEmpty
               ? () => _callPhone(context, customer.phone!)
               : null,
@@ -161,6 +176,7 @@ class _DetailView extends StatelessWidget {
     required this.onTapEntry,
     required this.onSettings,
     required this.onReminder,
+    this.onSendBill,
     required this.onCall,
     required this.onReport,
     required this.onExportCsv,
@@ -173,6 +189,7 @@ class _DetailView extends StatelessWidget {
   final void Function(TransactionItem) onTapEntry;
   final VoidCallback onSettings;
   final VoidCallback onReminder;
+  final VoidCallback? onSendBill;
   final VoidCallback? onCall;
   final VoidCallback onReport;
   final VoidCallback onExportCsv;
@@ -210,6 +227,7 @@ class _DetailView extends StatelessWidget {
                     child: _QuickActions(
                       onReport: onReport,
                       onReminder: onReminder,
+                      onSendBill: onSendBill,
                       onExportCsv: onExportCsv,
                       hasPhone: customer.phone != null &&
                           customer.phone!.isNotEmpty,
@@ -608,12 +626,14 @@ class _QuickActions extends StatelessWidget {
   const _QuickActions({
     required this.onReport,
     required this.onReminder,
+    this.onSendBill,
     required this.onExportCsv,
     required this.hasPhone,
   });
 
   final VoidCallback onReport;
   final VoidCallback onReminder;
+  final VoidCallback? onSendBill;
   final VoidCallback onExportCsv;
   final bool hasPhone;
 
@@ -634,6 +654,15 @@ class _QuickActions extends StatelessWidget {
           color: AppColors.warnAmber,
           onPressed: onReminder,
         ),
+        if (onSendBill != null) ...[
+          const SizedBox(width: 10),
+          _ActionButton(
+            icon: Icons.receipt_long_outlined,
+            label: 'Send bill',
+            color: AppColors.gaveRed,
+            onPressed: onSendBill!,
+          ),
+        ],
         const SizedBox(width: 10),
         _ActionButton(
           icon: Icons.download_outlined,
