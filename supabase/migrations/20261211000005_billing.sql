@@ -57,11 +57,13 @@ ALTER TABLE public.bills        ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "bill_batches_read" ON public.bill_batches
   FOR SELECT TO authenticated
-  USING (public.is_owner() OR (public.is_active_staff() AND society_id = public.my_staff_society()));
+  USING (public.is_owner() OR (public.is_active_staff() AND public.has_staff_permission('send_bills')
+                                AND society_id = public.my_staff_society()));
 
 CREATE POLICY "bills_read" ON public.bills
   FOR SELECT TO authenticated
-  USING (public.is_owner() OR (public.is_active_staff() AND public.customer_in_my_society(customer_id)));
+  USING (public.is_owner() OR (public.is_active_staff() AND public.has_staff_permission('send_bills')
+                                AND public.customer_in_my_society(customer_id)));
 
 -- Raises unless the caller may bill this scope. A NULL society with no customer means all societies.
 CREATE OR REPLACE FUNCTION public.assert_can_bill(p_society uuid, p_customer uuid DEFAULT NULL)
@@ -126,7 +128,7 @@ BEGIN
     v_threshold := 1;
     v_society := (SELECT society_id FROM public.customers WHERE id = p_customer);
   ELSE
-    v_threshold := COALESCE((SELECT threshold_amount FROM public.app_config LIMIT 1), 200);
+    v_threshold := GREATEST(1, COALESCE((SELECT threshold_amount FROM public.app_config LIMIT 1), 200));
   END IF;
 
   INSERT INTO public.bill_batches (client_request_id, society_id, threshold)
@@ -170,6 +172,12 @@ BEGIN
   END IF;
   PERFORM public.assert_can_bill(v_society);
 
+  UPDATE public.bills b SET status = 'skipped', failure_reason = 'Billed again since'
+  WHERE b.batch_id = p_batch AND b.status = 'failed'
+    AND EXISTS (SELECT 1 FROM public.bills n
+                WHERE n.customer_id = b.customer_id AND n.created_at > b.created_at
+                  AND n.status NOT IN ('skipped', 'failed'));
+
   UPDATE public.bills SET status = 'queued', failure_reason = NULL, attempts = 0
   WHERE batch_id = p_batch AND status = 'failed';
   GET DIAGNOSTICS v_count = ROW_COUNT;
@@ -190,13 +198,14 @@ BEGIN
   WHERE status = 'sending' AND updated_at < now() - interval '10 minutes';
 
   RETURN QUERY
-  UPDATE public.bills SET status = 'sending', attempts = attempts + 1
-  WHERE id IN (
+  WITH c AS MATERIALIZED (
     SELECT id FROM public.bills WHERE status = 'queued'
-    ORDER BY created_at LIMIT p_limit
+    ORDER BY created_at LIMIT COALESCE(p_limit, 20)
     FOR UPDATE SKIP LOCKED
   )
-  RETURNING *;
+  UPDATE public.bills b SET status = 'sending', attempts = b.attempts + 1
+  FROM c WHERE b.id = c.id
+  RETURNING b.*;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.bill_batch_summary(p_batch uuid)
@@ -218,19 +227,22 @@ BEGIN
   RETURN FOUND;
 END $$;
 
--- Cash taken by staff: the open payment link must be cancelled by the worker.
+-- Cash taken by staff: the open payment link must be cancelled by the worker. A bill still
+-- 'sending' (link not yet created) is flagged too; the worker must set 'open' only
+-- WHERE link_status = 'none' and otherwise cancel the link it just made (Task 11).
 CREATE OR REPLACE FUNCTION public.payments_cash_cancels_links()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
 AS $$
 BEGIN
   UPDATE public.bills SET link_status = 'cancel_requested'
-  WHERE customer_id = NEW.customer_id AND link_status = 'open';
+  WHERE customer_id = NEW.customer_id
+    AND (link_status = 'open' OR (link_status = 'none' AND status = 'sending'));
   RETURN NEW;
 END $$;
 
 CREATE TRIGGER payments_cash_cancels_links
-  AFTER INSERT ON public.payments
+  AFTER INSERT OR UPDATE OF mode ON public.payments
   FOR EACH ROW WHEN (NEW.mode = 'cash')
   EXECUTE FUNCTION public.payments_cash_cancels_links();
 
@@ -249,6 +261,7 @@ GRANT EXECUTE ON FUNCTION public.start_bill_batch(uuid, uuid, uuid),
   TO authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_bills(int), public.mark_sms_sent(uuid), public.kick_send_bills()
   TO service_role;
+REVOKE ALL ON public.bills, public.bill_batches FROM anon, authenticated;
 GRANT SELECT ON public.bills, public.bill_batches TO authenticated;
 GRANT ALL ON public.bills, public.bill_batches TO service_role;
 

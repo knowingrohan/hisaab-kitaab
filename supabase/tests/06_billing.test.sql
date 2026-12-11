@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(27);
 
 -- Test society T with four residents: 600 (phone), 150 (phone), 300 (no phone), 400 (billed 2 h ago).
 insert into societies (id, name, sort_order) values ('60000000-0000-0000-0000-000000000001', 'Bill Test', 99);
@@ -102,6 +102,23 @@ insert into payments (customer_id, created_by, amount, mode, payment_date)
 values ('61000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 50, 'cash', current_date);
 select is((select link_status from bills where customer_id = '61000000-0000-0000-0000-000000000004' and batch_id is null),
   'cancel_requested', 'cash payment requests link cancellation');
+
+-- A bill still sending when cash comes in is flagged for cancellation too.
+update bills set status = 'sending' where batch_id = current_setting('t.b2')::uuid;
+insert into payments (customer_id, created_by, amount, mode, payment_date)
+values ('61000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 10, 'cash', current_date);
+select is((select link_status from bills where batch_id = current_setting('t.b2')::uuid),
+  'cancel_requested', 'cash during sending requests link cancellation');
+
+-- Retry skips a failed bill that a newer bill has replaced.
+update bills set status = 'failed' where id = current_setting('t.sms')::uuid;
+insert into bills (customer_id, amount, status, created_at)
+values ('61000000-0000-0000-0000-000000000001', 600, 'sent_whatsapp', now() + interval '1 minute');
+select tests.as_user('919999900002');
+select is(retry_failed_bills(current_setting('t.b1')::uuid), 0, 'superseded failed bill is not retried');
+select tests.reset_role();
+select is((select failure_reason from bills where id = current_setting('t.sms')::uuid),
+  'Billed again since', 'superseded bill is skipped with a reason');
 
 select * from finish();
 rollback;
