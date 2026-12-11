@@ -1,34 +1,39 @@
 # Status
 
-Updated 2026-12-11 16:01 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-11 16:07 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
-This session finished Task 14 (billing in the app), commit `17ad40c` on `feat/mvp-ledger`
-(not pushed). Tasks 12 and 13 were committed earlier today (`8b07fec`, `775ae25`).
-Nothing is mid-task.
+This session finished Task 15 (public bill page, Razorpay and `notify-transaction`
+removed), commit `d66e691` on `feat/mvp-ledger` (not pushed). Nothing is mid-task.
 
-**Next step:** start Task 15 (public bill page `web/src/app/b/[token]`, `get_bill_by_token`,
-Razorpay and `notify-transaction` removal) from the
+**Next step:** start Task 16 (signed Android release and deployment) from the
 [plan](docs/superpowers/plans/2026-12-11-mvp-ledger.md).
 
+Things to know:
+- The bill page is `/b?<token>`, not `/b/<token>`, because the SMS link puts the token after
+  `?` (DLT rule). Set the `BILL_PAGE_BASE` secret to `https://<domain>/b`.
+- `NEXT_PUBLIC_*` values are inlined at build time; `web/.env.local` points at the paused
+  remote project, so a build from it shows "could not load" until Supabase is live.
+
 State outside git:
-- Local Supabase was reset (`supabase db reset`), so local data is the seed only.
+- Local Supabase has migration 000008 applied; data is the seed only (test bill deleted).
 - Uncommitted on purpose: `.env`, `skills-lock.json`, and a Twilio placeholder in
-  `supabase/config.toml`.
+  `supabase/config.toml`. `web/.env.local.example` was edited but is gitignored.
 - Client still owes the Play Console identity verification (photo ID re-upload) and the
   setup in Next step 3.
 - Task 14 UI has not been opened on the emulator.
 
 ## Now
 
-- Tasks 1–14 of the plan are committed on local branch `feat/mvp-ledger`, not pushed.
-- Local checks: 124 pgTAP, 58 Deno function tests, 53 Flutter tests, `flutter analyze` clean.
+- Tasks 1–15 of the plan are committed on local branch `feat/mvp-ledger`, not pushed.
+- Local checks: 131 pgTAP, 58 Deno function tests, 53 Flutter tests, `flutter analyze` clean,
+  `web` builds.
 - The remote Supabase project `hodydebjtjejmhnctjlv` was last recorded as paused.
 
 ## Next
 
-1. Task 15 (public bill page), then Task 16 (signed Android release and deploy).
+1. Task 16 (signed Android release and deploy, including the bill page on Vercel).
 2. Restore Supabase or create a Mumbai project. Before pushing migrations, check
    existing resident flats and staff phone numbers for duplicates. Create vault
    secrets `project_url` and `service_role_key` or billing never runs.
@@ -56,6 +61,7 @@ State outside git:
 
 ## Not verified
 
+- Bill page on a real phone from a real SMS link, and with a real Zoho link and PDF.
 - Task 14 billing UI on a device: confirm dialog, live results via realtime, Retry failed,
   staff society scoping.
 - Tasks 11–13 against real Zoho, Meta and MSG91; only run locally without credentials.
