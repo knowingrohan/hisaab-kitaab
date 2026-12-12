@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:hisaab_kitaab/core/repositories/society_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/staff_repository.dart';
+import 'package:hisaab_kitaab/core/config/feature_flags.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/phone.dart';
 import 'package:hisaab_kitaab/core/utils/save_error.dart';
 
 const _kPermissions = [
   ('view_entries', 'View Entries', 'Can view customer transaction history'),
-  ('send_reminders', 'Send Reminders', 'Can send WhatsApp / SMS reminders'),
+  ('send_reminders', 'Send Reminders', 'Can send WhatsApp reminders'),
   ('add_customers', 'Add Customers', 'Can register new customers'),
   ('edit_customers', 'Edit Customers', 'Can update customer details'),
   ('view_invoices', 'View Invoices', 'Can view and download PDF reports'),
@@ -94,9 +95,9 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
     } on Exception catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(saveErrorMessage(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(saveErrorMessage(e))));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -134,8 +135,9 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
                         controller: _nameCtrl,
                         label: 'Full Name',
                         hint: 'e.g. Suresh Yadav',
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Name required' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name required'
+                            : null,
                       ),
                       const SizedBox(height: 14),
                       _field(
@@ -153,13 +155,14 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String?>(
                         initialValue: _selectedSocietyId,
-                        decoration: _inputDecoration('Assigned Society').copyWith(
-                          hintText: 'Select society',
-                          prefixIcon: const Icon(
-                            Icons.location_city_outlined,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
+                        decoration: _inputDecoration('Assigned Society')
+                            .copyWith(
+                              hintText: 'Select society',
+                              prefixIcon: const Icon(
+                                Icons.location_city_outlined,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
                         items: [
                           ...societies.map(
                             (s) => DropdownMenuItem<String?>(
@@ -169,22 +172,25 @@ class _AddEditStaffSheetState extends ConsumerState<AddEditStaffSheet> {
                           ),
                         ],
                         validator: (v) => v == null ? 'Choose a society' : null,
-                        onChanged: (v) => setState(() => _selectedSocietyId = v),
+                        onChanged: (v) =>
+                            setState(() => _selectedSocietyId = v),
                       ),
                       const SizedBox(height: 20),
                       _SectionLabel(label: 'Permissions'),
                       const SizedBox(height: 8),
-                      ..._kPermissions.map(
-                        (p) => _PermissionTile(
-                          key: ValueKey(p.$1),
-                          permKey: p.$1,
-                          label: p.$2,
-                          description: p.$3,
-                          value: _permissions[p.$1] ?? false,
-                          onChanged: (v) =>
-                              setState(() => _permissions[p.$1] = v),
-                        ),
-                      ),
+                      ..._kPermissions
+                          .where((p) => kSmsEnabled || p.$1 != 'sms')
+                          .map(
+                            (p) => _PermissionTile(
+                              key: ValueKey(p.$1),
+                              permKey: p.$1,
+                              label: p.$2,
+                              description: p.$3,
+                              value: _permissions[p.$1] ?? false,
+                              onChanged: (v) =>
+                                  setState(() => _permissions[p.$1] = v),
+                            ),
+                          ),
                       const SizedBox(height: 20),
                       FilledButton(
                         onPressed: _saving ? null : _save,

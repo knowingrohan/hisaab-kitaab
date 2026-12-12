@@ -10,9 +10,8 @@ import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/repositories/billing_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
-import 'package:hisaab_kitaab/core/utils/upi_helper.dart';
-import 'package:hisaab_kitaab/core/utils/whatsapp_helper.dart';
 import 'package:hisaab_kitaab/features/reminders/presentation/bill_results_sheet.dart';
+import 'package:hisaab_kitaab/features/reminders/presentation/widgets/whatsapp_send_button.dart';
 import 'package:hisaab_kitaab/features/reminders/providers/reminder_providers.dart';
 
 // Amber-orange gradient colors (overdue screen only)
@@ -25,7 +24,6 @@ class OverdueRemindersScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final overdueAsync = ref.watch(overdueCustomersProvider);
-    final config = ref.watch(appConfigProvider).valueOrNull;
     final threshold = ref.watch(alertThresholdProvider);
     final role = ref.watch(currentRoleProvider);
     final societyId = role is StaffRole ? role.societyId : null;
@@ -82,7 +80,6 @@ class OverdueRemindersScreen extends ConsumerWidget {
                             societyName: society,
                             societyTotal: societyTotal,
                             customers: customers,
-                            config: config,
                             threshold: threshold,
                             maxBalance: maxBalance,
                           );
@@ -93,27 +90,6 @@ class OverdueRemindersScreen extends ConsumerWidget {
           );
         },
       ),
-    );
-  }
-
-  static String _buildMessage(CustomerWithBalance customer, AppConfig? config) {
-    final template =
-        config?.whatsappTemplate ??
-        'Namaste {customer_name}! Aapka pressing ka bill {amount} ho gaya hai. '
-            'Kripya payment kar dein. - {business_name}';
-    final businessName = config?.businessName ?? 'My Press Shop';
-    final upiId = config?.upiId ?? '';
-    final upiLink = UpiHelper.buildLink(
-      upiId: upiId,
-      payeeName: businessName,
-      amount: customer.balance,
-    );
-    return WhatsAppHelper.buildMessage(
-      template: template,
-      customerName: customer.name,
-      balance: customer.balance,
-      businessName: businessName,
-      upiLink: upiLink,
     );
   }
 
@@ -351,7 +327,6 @@ class _SocietyGroup extends StatelessWidget {
     required this.societyName,
     required this.societyTotal,
     required this.customers,
-    required this.config,
     required this.threshold,
     required this.maxBalance,
   });
@@ -359,7 +334,6 @@ class _SocietyGroup extends StatelessWidget {
   final String societyName;
   final int societyTotal;
   final List<CustomerWithBalance> customers;
-  final AppConfig? config;
   final int threshold;
   final int maxBalance;
 
@@ -420,7 +394,6 @@ class _SocietyGroup extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: _OverdueCard(
               customer: c,
-              config: config,
               threshold: threshold,
               maxBalance: maxBalance,
             ),
@@ -434,18 +407,14 @@ class _SocietyGroup extends StatelessWidget {
 
 // ── Individual overdue card ───────────────────────────────────────────────────
 
-enum _SendStatus { idle, sending, sent }
-
 class _OverdueCard extends StatefulWidget {
   const _OverdueCard({
     required this.customer,
-    required this.config,
     required this.threshold,
     required this.maxBalance,
   });
 
   final CustomerWithBalance customer;
-  final AppConfig? config;
   final int threshold;
   final int maxBalance;
 
@@ -454,8 +423,6 @@ class _OverdueCard extends StatefulWidget {
 }
 
 class _OverdueCardState extends State<_OverdueCard> {
-  _SendStatus _status = _SendStatus.idle;
-
   bool get _hasPhone =>
       widget.customer.phone != null && widget.customer.phone!.trim().isNotEmpty;
 
@@ -607,7 +574,7 @@ class _OverdueCardState extends State<_OverdueCard> {
                 const Spacer(),
                 if (_hasPhone) _callButton(),
                 const SizedBox(width: 8),
-                _sendButton(),
+                WhatsAppSendButton(customer: widget.customer, label: 'Remind'),
               ],
             ),
           ],
@@ -633,91 +600,6 @@ class _OverdueCardState extends State<_OverdueCard> {
         ),
       ),
     );
-  }
-
-  Widget _sendButton() {
-    return GestureDetector(
-      onTap: _status == _SendStatus.idle ? _sendReminder : null,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: _status == _SendStatus.sent
-              ? AppColors.gotGreenLight
-              : AppColors.whatsappGreen.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_status == _SendStatus.idle) ...[
-              const Icon(
-                Icons.chat_bubble_outline,
-                size: 14,
-                color: AppColors.whatsappGreen,
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'Remind',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.whatsappGreen,
-                ),
-              ),
-            ] else if (_status == _SendStatus.sending)
-              const SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation(AppColors.whatsappGreen),
-                ),
-              )
-            else ...[
-              const Icon(
-                Icons.check_circle,
-                size: 14,
-                color: AppColors.gotGreen,
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'Sent',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.gotGreen,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _sendReminder() async {
-    if (!_hasPhone) return;
-    setState(() => _status = _SendStatus.sending);
-
-    final message = OverdueRemindersScreen._buildMessage(
-      widget.customer,
-      widget.config,
-    );
-    final ok = await WhatsAppHelper.sendReminder(
-      phone: widget.customer.phone!,
-      message: message,
-    );
-
-    if (!mounted) return;
-    if (ok) {
-      setState(() => _status = _SendStatus.sent);
-    } else {
-      setState(() => _status = _SendStatus.idle);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp')));
-    }
   }
 
   Future<void> _call() async {

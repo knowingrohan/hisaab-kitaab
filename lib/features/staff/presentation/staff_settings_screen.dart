@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/auth/user_role.dart';
 import 'package:hisaab_kitaab/core/repositories/staff_repository.dart';
+import 'package:hisaab_kitaab/core/config/feature_flags.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/phone.dart';
 import 'package:hisaab_kitaab/features/staff/presentation/admins_section.dart';
@@ -40,10 +41,7 @@ class StaffSettingsScreen extends ConsumerWidget {
                 ),
                 Text(
                   'Add and manage your team',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
             ),
@@ -90,12 +88,19 @@ class StaffSettingsScreen extends ConsumerWidget {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add_rounded),
-        label: const Text('Add Staff', style: TextStyle(fontWeight: FontWeight.w700)),
+        label: const Text(
+          'Add Staff',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
 
-  void _openSheet(BuildContext context, WidgetRef ref, {StaffMember? existing}) {
+  void _openSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    StaffMember? existing,
+  }) {
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -163,7 +168,11 @@ class _StaffCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.borderColor),
         boxShadow: const [
-          BoxShadow(color: Color(0x08000000), blurRadius: 4, offset: Offset(0, 2)),
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
         ],
       ),
       child: Padding(
@@ -229,9 +238,16 @@ class _StaffCard extends StatelessWidget {
                       value: 'remove',
                       child: Row(
                         children: [
-                          Icon(Icons.person_remove_outlined, size: 18, color: AppColors.gaveRed),
+                          Icon(
+                            Icons.person_remove_outlined,
+                            size: 18,
+                            color: AppColors.gaveRed,
+                          ),
                           SizedBox(width: 8),
-                          Text('Remove', style: TextStyle(color: AppColors.gaveRed)),
+                          Text(
+                            'Remove',
+                            style: TextStyle(color: AppColors.gaveRed),
+                          ),
                         ],
                       ),
                     ),
@@ -245,6 +261,7 @@ class _StaffCard extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: activePerms
+                    .where((p) => kSmsEnabled || p != 'sms')
                     .map((p) => _PermChip(label: _permLabel(p)))
                     .toList(),
               ),
@@ -355,7 +372,10 @@ class _EmptyState extends StatelessWidget {
               label: const Text('Add Staff Member'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
               ),
             ),
           ],

@@ -95,7 +95,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Send code on WhatsApp'), findsOneWidget);
-    expect(find.text('Send code by SMS'), findsOneWidget);
+    expect(find.text('Send code by SMS'), findsNothing); // SMS_ENABLED off
     expect(find.text('Change number'), findsNothing);
   });
 }

@@ -40,7 +40,7 @@ function makeDeps(bills: Record<string, WebhookBill> = {
   const deps: WebhookDeps = {
     appSecret: SECRET,
     verifyToken: "verify-me",
-    config: { smsTemplateId: "tpl", billPageBase: "https://pay.example/b" },
+    config: { smsEnabled: true, smsTemplateId: "tpl", billPageBase: "https://pay.example/b" },
     db: {
       billByMessage: (id) => {
         dbCalls++;

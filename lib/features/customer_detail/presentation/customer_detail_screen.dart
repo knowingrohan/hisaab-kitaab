@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/auth/user_role.dart';
@@ -12,7 +13,6 @@ import 'package:hisaab_kitaab/core/utils/csv_exporter.dart';
 import 'package:hisaab_kitaab/features/add_entry/presentation/add_items_sheet.dart';
 import 'package:hisaab_kitaab/features/add_entry/presentation/entry_edit_sheet.dart';
 import 'package:hisaab_kitaab/features/customer_detail/presentation/widgets/customer_settings_sheet.dart';
-import 'package:hisaab_kitaab/features/customer_detail/presentation/widgets/reminder_sheet.dart';
 import 'package:hisaab_kitaab/features/customer_detail/presentation/widgets/transaction_table.dart';
 import 'package:hisaab_kitaab/features/customer_detail/providers/customer_detail_providers.dart';
 import 'package:hisaab_kitaab/shared/widgets/hk_avatar.dart';
@@ -39,7 +39,11 @@ class CustomerDetailScreen extends ConsumerWidget {
   }
 
   void _showTransactionSheet(
-      BuildContext context, WidgetRef ref, CustomerWithBalance c, TransactionItem entry) {
+    BuildContext context,
+    WidgetRef ref,
+    CustomerWithBalance c,
+    TransactionItem entry,
+  ) {
     final role = ref.read(currentRoleProvider) ?? const UnknownRole();
     showModalBottomSheet(
       context: context,
@@ -73,23 +77,6 @@ class CustomerDetailScreen extends ConsumerWidget {
     );
   }
 
-  void _showReminderSheet(BuildContext context, CustomerWithBalance c) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useSafeArea: true,
-      useRootNavigator: true,
-      builder: (_) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: ReminderSheet(customer: c),
-      ),
-    );
-  }
-
   Future<void> _callPhone(BuildContext context, String phone) async {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
     final uri = Uri.parse('tel:$digits');
@@ -103,12 +90,13 @@ class CustomerDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final customerAsync = ref.watch(customerWithBalanceProvider(customerId));
-    final transactionsAsync = ref.watch(customerTransactionsProvider(customerId));
+    final transactionsAsync = ref.watch(
+      customerTransactionsProvider(customerId),
+    );
 
     return customerAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) => Scaffold(
         appBar: AppBar(title: const Text('Error')),
         body: Center(child: Text('$e')),
@@ -124,24 +112,23 @@ class CustomerDetailScreen extends ConsumerWidget {
           customer: customer,
           transactionsAsync: transactionsAsync,
           onAddEntry: () => _showAddEntrySheet(context, customer),
-          onRecordPayment: () =>
-              context.push('/customer/$customerId/payment'),
+          onRecordPayment: () => context.push('/customer/$customerId/payment'),
           onTapEntry: (entry) =>
               _showTransactionSheet(context, ref, customer, entry),
           onSettings: () => _showSettingsSheet(context, customer),
-          onReminder: () => _showReminderSheet(context, customer),
-          onSendBill: canSendBills(ref.watch(currentRoleProvider)) &&
+          onSendBill:
+              canSendBills(ref.watch(currentRoleProvider)) &&
                   (customer.phone?.isNotEmpty ?? false) &&
                   customer.balance > 0
               ? () => confirmAndSendBills(
-                    context,
-                    preview: BillingPreview(
-                      count: 1,
-                      total: customer.balance,
-                      noPhone: 0,
-                    ),
-                    customerId: customerId,
-                  )
+                  context,
+                  preview: BillingPreview(
+                    count: 1,
+                    total: customer.balance,
+                    noPhone: 0,
+                  ),
+                  customerId: customerId,
+                )
               : null,
           onCall: customer.phone != null && customer.phone!.isNotEmpty
               ? () => _callPhone(context, customer.phone!)
@@ -175,7 +162,6 @@ class _DetailView extends StatelessWidget {
     required this.onRecordPayment,
     required this.onTapEntry,
     required this.onSettings,
-    required this.onReminder,
     this.onSendBill,
     required this.onCall,
     required this.onReport,
@@ -188,7 +174,6 @@ class _DetailView extends StatelessWidget {
   final VoidCallback onRecordPayment;
   final void Function(TransactionItem) onTapEntry;
   final VoidCallback onSettings;
-  final VoidCallback onReminder;
   final VoidCallback? onSendBill;
   final VoidCallback? onCall;
   final VoidCallback onReport;
@@ -226,11 +211,10 @@ class _DetailView extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: _QuickActions(
                       onReport: onReport,
-                      onReminder: onReminder,
                       onSendBill: onSendBill,
                       onExportCsv: onExportCsv,
-                      hasPhone: customer.phone != null &&
-                          customer.phone!.isNotEmpty,
+                      hasPhone:
+                          customer.phone != null && customer.phone!.isNotEmpty,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -363,7 +347,9 @@ class _GradientHeader extends StatelessWidget {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(6),
@@ -458,10 +444,7 @@ class _HeaderAction extends StatelessWidget {
 // ─────────────────────────────────────────────
 
 class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({
-    required this.customer,
-    required this.transactionsAsync,
-  });
+  const _BalanceCard({required this.customer, required this.transactionsAsync});
 
   final CustomerWithBalance customer;
   final AsyncValue<List<TransactionItem>> transactionsAsync;
@@ -518,7 +501,9 @@ class _BalanceCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: isDue
                         ? AppColors.gaveRedLight
@@ -550,11 +535,7 @@ class _BalanceCard extends StatelessWidget {
                   color: AppColors.gaveRed,
                 ),
               ),
-              Container(
-                width: 1,
-                height: 36,
-                color: AppColors.borderColor,
-              ),
+              Container(width: 1, height: 36, color: AppColors.borderColor),
               Expanded(
                 child: _BalanceStat(
                   label: 'Total Got',
@@ -592,8 +573,9 @@ class _BalanceStat extends StatelessWidget {
         right: alignEnd ? 0 : 16,
       ),
       child: Column(
-        crossAxisAlignment:
-            alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: alignEnd
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           Text(
             label,
@@ -625,14 +607,12 @@ class _BalanceStat extends StatelessWidget {
 class _QuickActions extends StatelessWidget {
   const _QuickActions({
     required this.onReport,
-    required this.onReminder,
     this.onSendBill,
     required this.onExportCsv,
     required this.hasPhone,
   });
 
   final VoidCallback onReport;
-  final VoidCallback onReminder;
   final VoidCallback? onSendBill;
   final VoidCallback onExportCsv;
   final bool hasPhone;
@@ -648,18 +628,12 @@ class _QuickActions extends StatelessWidget {
           onPressed: onReport,
         ),
         const SizedBox(width: 10),
-        _ActionButton(
-          icon: Icons.notifications_outlined,
-          label: 'Reminder',
-          color: AppColors.warnAmber,
-          onPressed: onReminder,
-        ),
         if (onSendBill != null) ...[
           const SizedBox(width: 10),
           _ActionButton(
-            icon: Icons.receipt_long_outlined,
-            label: 'Send bill',
-            color: AppColors.gaveRed,
+            icon: FontAwesomeIcons.whatsapp.data,
+            label: 'WhatsApp',
+            color: AppColors.whatsappGreen,
             onPressed: onSendBill!,
           ),
         ],

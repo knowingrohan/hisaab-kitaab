@@ -28,6 +28,7 @@ function makeDeps(channel: string | null, over: Partial<HookDeps> = {}) {
     hookSecret: HOOK_SECRET,
     metaTemplate: "login_code",
     msg91TemplateId: "tpl_1",
+    smsEnabled: true,
     channelFor: () => Promise.resolve(channel),
     sendWhatsApp: (to, _t, code) => {
       calls.push({ via: "meta", to, code });
@@ -76,6 +77,13 @@ Deno.test("sms -> MSG91 called", async () => {
   const res = await handleHook(signedRequest(), deps);
   assertEquals(res.status, 200);
   assertEquals(calls, [{ via: "msg91", to: "919876543210", code: "654321" }]);
+});
+
+Deno.test("sms channel with SMS off -> 400, nothing sent", async () => {
+  const { deps, calls } = makeDeps("sms", { smsEnabled: false });
+  const res = await handleHook(signedRequest(), deps);
+  assertEquals(res.status, 400);
+  assertEquals(calls.length, 0);
 });
 
 Deno.test("Meta failure -> 500 with generic message", async () => {

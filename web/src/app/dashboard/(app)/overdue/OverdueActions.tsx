@@ -1,15 +1,16 @@
 "use client";
 
-import { buildWhatsAppReminderUrl, formatRupees } from "../_lib/format";
-import type { AppConfig, CustomerBalance } from "../_lib/types";
+import { useState } from "react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { createClient } from "@/lib/supabase/client";
+import { formatRupees } from "../_lib/format";
+import type { CustomerBalance } from "../_lib/types";
 
-export function OverdueActions({
-  customers,
-  config,
-}: {
-  customers: CustomerBalance[];
-  config: AppConfig | null;
-}) {
+type SendState = "sending" | "queued" | { error: string };
+
+export function OverdueActions({ customers }: { customers: CustomerBalance[] }) {
+  const [sent, setSent] = useState<Record<string, SendState>>({});
+
   function downloadCsv() {
     const rows = [
       ["Name", "Flat", "Society", "Phone", "Balance"],
@@ -34,6 +35,17 @@ export function OverdueActions({
     URL.revokeObjectURL(url);
   }
 
+  // Queues the WhatsApp Business API bill template; the send-bills cron delivers it.
+  async function sendWhatsApp(customer: CustomerBalance) {
+    if (!window.confirm(`Send a WhatsApp bill of ${formatRupees(customer.balance)} to ${customer.name}?`)) return;
+    setSent((s) => ({ ...s, [customer.id]: "sending" }));
+    const { error } = await createClient().rpc("start_bill_batch", {
+      p_client_request_id: crypto.randomUUID(),
+      p_customer: customer.id,
+    });
+    setSent((s) => ({ ...s, [customer.id]: error ? { error: error.message } : "queued" }));
+  }
+
   const remindable = customers.filter((customer) => customer.phone);
 
   return (
@@ -44,22 +56,23 @@ export function OverdueActions({
       >
         Export CSV
       </button>
-      {remindable.slice(0, 8).map((customer) => (
-        <a
-          key={customer.id}
-          href={buildWhatsAppReminderUrl({
-            phone: customer.phone!,
-            name: customer.name,
-            businessName: config?.business_name || "Santhe Ledger",
-            balance: customer.balance,
-            upiId: config?.upi_id,
-          })}
-          target="_blank"
-          className="inline-flex min-h-11 items-center rounded-lg bg-[#16A34A] px-4 text-sm font-semibold text-white"
-        >
-          WhatsApp {customer.flat_number} ({formatRupees(customer.balance)})
-        </a>
-      ))}
+      {remindable.slice(0, 8).map((customer) => {
+        const state = sent[customer.id];
+        const label =
+          state === "sending" ? "Sending…" : state === "queued" ? "Queued" : `${customer.flat_number} (${formatRupees(customer.balance)})`;
+        return (
+          <button
+            key={customer.id}
+            onClick={() => sendWhatsApp(customer)}
+            disabled={state === "sending" || state === "queued"}
+            title={typeof state === "object" ? state.error : "Send WhatsApp bill"}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#25D366] px-4 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+            {typeof state === "object" ? `Failed: ${customer.flat_number}` : label}
+          </button>
+        );
+      })}
     </div>
   );
 }

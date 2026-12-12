@@ -37,7 +37,7 @@ export default async function OverduePage() {
           tone="got"
         />
       </div>
-      <OverdueActions customers={overdue} config={config} />
+      <OverdueActions customers={overdue} />
 
       {overdue.length === 0 ? (
         <EmptyState title="No overdue balances" body="Everyone is below the reminder threshold." />

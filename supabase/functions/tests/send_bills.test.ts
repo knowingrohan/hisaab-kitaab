@@ -33,6 +33,7 @@ function makeDeps(over: {
   cancelThrows?: boolean;
   linkOpenWins?: boolean;
   claimed?: Bill[];
+  smsEnabled?: boolean;
 } = {}) {
   const calls: string[] = [];
   const updates: Record<string, unknown>[] = [];
@@ -40,7 +41,7 @@ function makeDeps(over: {
   let selfInvoked = 0;
   const deps: WorkerDeps = {
     serviceKey: SERVICE_KEY,
-    config: { business: "Santhe Fresh", metaTemplate: "bill", smsTemplateId: "tpl", billPageBase: "https://pay.example/b" },
+    config: { business: "Santhe Fresh", metaTemplate: "bill", smsEnabled: over.smsEnabled ?? true, smsTemplateId: "tpl", billPageBase: "https://pay.example/b" },
     db: {
       balance: () => Promise.resolve(over.balance ?? 600),
       customer: () => Promise.resolve({ name: "Asha", flat: "A-1", society: "Klassik", phone: "919800000001" }),
@@ -160,6 +161,13 @@ Deno.test("Meta and MSG91 both fail -> failed with both reasons", async () => {
   const { deps, updates } = makeDeps({ meta: "reject", sms: "fail" });
   assertEquals(await processBill(bill(), deps), "failed");
   assertEquals(last(updates), { status: "failed", failure_reason: "WhatsApp: template rejected; SMS: DLT error", sms_sent_at: null });
+});
+
+Deno.test("SMS off -> Meta rejects -> failed, no SMS", async () => {
+  const { deps, updates, smsCalls } = makeDeps({ meta: "reject", smsEnabled: false });
+  assertEquals(await processBill(bill(), deps), "failed");
+  assertEquals(smsCalls.length, 0);
+  assertEquals(last(updates), { status: "failed", failure_reason: "WhatsApp: template rejected" });
 });
 
 Deno.test("SMS already attempted on an earlier run -> failed, no second SMS", async () => {

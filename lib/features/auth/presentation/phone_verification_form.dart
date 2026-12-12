@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
+import 'package:hisaab_kitaab/core/config/feature_flags.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/phone.dart';
 
@@ -174,7 +175,9 @@ class _PhoneVerificationFormState extends ConsumerState<PhoneVerificationForm> {
                 const SizedBox(height: 4),
                 Text(
                   sent == null
-                      ? 'Choose WhatsApp or SMS to receive a 6-digit code.'
+                      ? kSmsEnabled
+                            ? 'Choose WhatsApp or SMS to receive a 6-digit code.'
+                            : 'We will send a 6-digit code on WhatsApp.'
                       : 'Enter the code requested for ${formatIndianPhone(sent.phone)} via ${sent.channel == LoginChannel.whatsapp ? 'WhatsApp' : 'SMS'}.',
                   style: theme.bodySmall?.copyWith(color: AppColors.textSub),
                 ),
@@ -235,16 +238,18 @@ class _PhoneVerificationFormState extends ConsumerState<PhoneVerificationForm> {
                         ? null
                         : () => unawaited(_send(LoginChannel.whatsapp)),
                   ),
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => unawaited(_send(LoginChannel.sms)),
-                    child: _ButtonLabel(
-                      label: 'Send code by SMS',
-                      busy: _sendingVia == LoginChannel.sms,
+                  if (kSmsEnabled) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => unawaited(_send(LoginChannel.sms)),
+                      child: _ButtonLabel(
+                        label: 'Send code by SMS',
+                        busy: _sendingVia == LoginChannel.sms,
+                      ),
                     ),
-                  ),
+                  ],
                 ] else ...[
                   _PrimaryButton(
                     label: 'Verify & Continue',
@@ -263,7 +268,8 @@ class _PhoneVerificationFormState extends ConsumerState<PhoneVerificationForm> {
                           : 'Resend code in ${_resendDelay - _secondsSinceSend}s',
                     ),
                   ),
-                  if (sentVia == LoginChannel.whatsapp &&
+                  if (kSmsEnabled &&
+                      sentVia == LoginChannel.whatsapp &&
                       _secondsSinceSend >= _smsFallbackDelay)
                     TextButton(
                       onPressed: _busy

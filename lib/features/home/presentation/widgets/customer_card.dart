@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:hisaab_kitaab/core/models/customer.dart';
-import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
-import 'package:hisaab_kitaab/core/utils/upi_helper.dart';
-import 'package:hisaab_kitaab/core/utils/whatsapp_helper.dart';
 import 'package:hisaab_kitaab/features/home/ledger_view.dart';
+import 'package:hisaab_kitaab/features/reminders/presentation/widgets/whatsapp_send_button.dart';
 
-class CustomerCard extends ConsumerWidget {
+class CustomerCard extends StatelessWidget {
   const CustomerCard({
     super.key,
     required this.customer,
@@ -19,53 +16,8 @@ class CustomerCard extends ConsumerWidget {
   final CustomerWithBalance customer;
   final int alertThreshold;
 
-  Future<void> _sendWhatsApp(BuildContext context, WidgetRef ref) async {
-    final hasPhone =
-        customer.phone != null && customer.phone!.trim().isNotEmpty;
-    if (!hasPhone) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No phone number saved for this customer'),
-        ),
-      );
-      return;
-    }
-
-    final config = ref.read(appConfigProvider).valueOrNull;
-    final template =
-        config?.whatsappTemplate ??
-        'Namaste {customer_name}! Aapka pressing ka bill {amount} ho gaya hai. '
-            'Kripya payment kar dein. - {business_name}';
-    final businessName = config?.businessName ?? 'My Press Shop';
-    final upiId = config?.upiId ?? '';
-
-    final upiLink = UpiHelper.buildLink(
-      upiId: upiId,
-      payeeName: businessName,
-      amount: customer.balance,
-    );
-    final message = WhatsAppHelper.buildMessage(
-      template: template,
-      customerName: customer.name,
-      balance: customer.balance,
-      businessName: businessName,
-      upiLink: upiLink,
-    );
-
-    final ok = await WhatsAppHelper.sendReminder(
-      phone: customer.phone!,
-      message: message,
-    );
-
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp')));
-    }
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isOverdue =
         customer.balance > 0 && customer.balance >= alertThreshold;
     final balanceColor = switch (customer.balance) {
@@ -185,10 +137,7 @@ class CustomerCard extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => _sendWhatsApp(context, ref),
-                    child: const _WhatsAppButton(),
-                  ),
+                  WhatsAppSendButton(customer: customer),
                 ],
               ),
             ],
@@ -250,36 +199,6 @@ class _InfoChip extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
-      ),
-    );
-  }
-}
-
-class _WhatsAppButton extends StatelessWidget {
-  const _WhatsAppButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.whatsappGreen.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.chat, size: 14, color: AppColors.whatsappGreen),
-          SizedBox(width: 5),
-          Text(
-            'WhatsApp',
-            style: TextStyle(
-              color: AppColors.whatsappGreen,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
       ),
     );
   }

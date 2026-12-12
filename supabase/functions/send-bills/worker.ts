@@ -55,7 +55,7 @@ export type BillOutcome = "sent_whatsapp" | "sent_sms" | "failed" | "skipped" | 
 
 export interface WorkerDeps {
   serviceKey: string;
-  config: { business: string; metaTemplate: string; smsTemplateId: string; billPageBase: string };
+  config: { business: string; metaTemplate: string; smsEnabled: boolean; smsTemplateId: string; billPageBase: string };
   db: {
     balance(customerId: string): Promise<number>;
     customer(customerId: string): Promise<Customer>;

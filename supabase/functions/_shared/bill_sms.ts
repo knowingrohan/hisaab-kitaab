@@ -2,7 +2,7 @@
 import type { SmsResult } from "./msg91.ts";
 
 export interface BillSmsDeps {
-  config: { smsTemplateId: string; billPageBase: string };
+  config: { smsEnabled: boolean; smsTemplateId: string; billPageBase: string };
   db: {
     markSmsSent(billId: string): Promise<boolean>;
     updateBill(billId: string, fields: Record<string, unknown>): Promise<void>;
@@ -11,7 +11,7 @@ export interface BillSmsDeps {
 }
 
 // Sends the SMS and sets the bill to sent_sms or failed. Returns null, changing nothing, when an
-// SMS was already attempted for this bill.
+// SMS was already attempted for this bill. With SMS off (SMS_ENABLED unset) the bill just fails.
 export async function sendBillSms(
   bill: { id: string; token: string },
   amount: number,
@@ -19,6 +19,10 @@ export async function sendBillSms(
   waReason: string,
   deps: BillSmsDeps,
 ): Promise<"sent_sms" | "failed" | null> {
+  if (!deps.config.smsEnabled) {
+    await deps.db.updateBill(bill.id, { status: "failed", failure_reason: `WhatsApp: ${waReason}` });
+    return "failed";
+  }
   if (!(await deps.db.markSmsSent(bill.id))) return null;
   const sms = await deps.sms(phone, deps.config.smsTemplateId, {
     amount: String(amount),

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/repositories/billing_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/customer_repository.dart';
+import 'package:hisaab_kitaab/core/config/feature_flags.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 
 /// Confirm, start the batch on the server, then show live results.
@@ -215,7 +216,8 @@ class _BillResultsSheetState extends ConsumerState<BillResultsSheet> {
           count({'sent_whatsapp'}),
           AppColors.gotGreen,
         ),
-        _CountRow('Sent by SMS', count({'sent_sms'}), AppColors.gotGreen),
+        if (kSmsEnabled)
+          _CountRow('Sent by SMS', count({'sent_sms'}), AppColors.gotGreen),
         _CountRow('Failed', failed.length, AppColors.gaveRed),
         _CountRow('Skipped', skipped.length, AppColors.textMuted),
         if (failed.isNotEmpty || skipped.isNotEmpty)

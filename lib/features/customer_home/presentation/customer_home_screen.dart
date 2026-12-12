@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:hisaab_kitaab/core/auth/auth_provider.dart';
 import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
+import 'package:hisaab_kitaab/core/config/feature_flags.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/features/customer_detail/presentation/widgets/transaction_table.dart';
 import 'package:hisaab_kitaab/features/customer_home/providers/customer_home_providers.dart';
@@ -24,7 +26,9 @@ class CustomerHomeScreen extends ConsumerWidget {
     }
 
     final customerAsync = ref.watch(customerWithBalanceProvider(customerId));
-    final transactionsAsync = ref.watch(customerTransactionsProvider(customerId));
+    final transactionsAsync = ref.watch(
+      customerTransactionsProvider(customerId),
+    );
     final config = ref.watch(appConfigProvider).valueOrNull;
 
     return Scaffold(
@@ -59,8 +63,7 @@ class CustomerHomeScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Padding(
-                        padding:
-                            const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                         child: Text(
                           'Transaction History',
                           style: const TextStyle(
@@ -113,8 +116,9 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settled = customer.balance <= 0;
-    final amountColor =
-        settled ? const Color(0xFF6EE7B7) : const Color(0xFFFBBF24);
+    final amountColor = settled
+        ? const Color(0xFF6EE7B7)
+        : const Color(0xFFFBBF24);
 
     return HKGradientHeader(
       leading: HKAvatar(
@@ -138,10 +142,7 @@ class _Header extends StatelessWidget {
           ),
           Text(
             '${customer.flatNumber} · ${customer.societyName}',
-            style: const TextStyle(
-              color: Color(0xFFB0C6FF),
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: Color(0xFFB0C6FF), fontSize: 12),
             overflow: TextOverflow.ellipsis,
           ),
         ],
@@ -214,13 +215,14 @@ class _BalanceSummary extends StatelessWidget {
               RichText(
                 text: TextSpan(
                   style: const TextStyle(
-                      fontSize: 12, color: Color(0xFFB0C6FF)),
+                    fontSize: 12,
+                    color: Color(0xFFB0C6FF),
+                  ),
                   children: [
                     const TextSpan(text: 'Laundry: '),
                     TextSpan(
                       text: '₹${customer.totalGave}',
-                      style:
-                          const TextStyle(color: Color(0xFFFCA5A5)),
+                      style: const TextStyle(color: Color(0xFFFCA5A5)),
                     ),
                   ],
                 ),
@@ -229,13 +231,14 @@ class _BalanceSummary extends StatelessWidget {
               RichText(
                 text: TextSpan(
                   style: const TextStyle(
-                      fontSize: 12, color: Color(0xFFB0C6FF)),
+                    fontSize: 12,
+                    color: Color(0xFFB0C6FF),
+                  ),
                   children: [
                     const TextSpan(text: 'Paid: '),
                     TextSpan(
                       text: '₹${customer.totalGot}',
-                      style:
-                          const TextStyle(color: Color(0xFF6EE7B7)),
+                      style: const TextStyle(color: Color(0xFF6EE7B7)),
                     ),
                   ],
                 ),
@@ -278,7 +281,8 @@ class _QuickActions extends StatelessWidget {
 
     final digits = phone.replaceAll(RegExp(r'\D'), '');
     final uri = Uri.parse(
-        'https://wa.me/91$digits?text=${Uri.encodeComponent(msg)}');
+      'https://wa.me/91$digits?text=${Uri.encodeComponent(msg)}',
+    );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -296,8 +300,7 @@ class _QuickActions extends StatelessWidget {
     final amount = customer.balance;
     final body = 'Hi, please send me the bill for ₹$amount.';
     final digits = phone.replaceAll(RegExp(r'\D'), '');
-    final uri =
-        Uri.parse('sms:$digits?body=${Uri.encodeComponent(body)}');
+    final uri = Uri.parse('sms:$digits?body=${Uri.encodeComponent(body)}');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     }
@@ -312,12 +315,10 @@ class _QuickActions extends StatelessWidget {
         children: [
           Expanded(
             child: _ActionButton(
-              icon: Icons.chat,
+              icon: FontAwesomeIcons.whatsapp.data,
               label: 'Pay via\nWhatsApp',
               color: AppColors.whatsappGreen,
-              onTap: customer.balance > 0
-                  ? () => _openWhatsApp(context)
-                  : null,
+              onTap: customer.balance > 0 ? () => _openWhatsApp(context) : null,
             ),
           ),
           const SizedBox(width: 8),
@@ -329,15 +330,17 @@ class _QuickActions extends StatelessWidget {
               onTap: onReport,
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _ActionButton(
-              icon: Icons.sms_outlined,
-              label: 'Request\nSMS',
-              color: AppColors.warnAmber,
-              onTap: () => _sendSms(context),
+          if (kSmsEnabled) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ActionButton(
+                icon: Icons.sms_outlined,
+                label: 'Request\nSMS',
+                color: AppColors.warnAmber,
+                onTap: () => _sendSms(context),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -396,10 +399,7 @@ class _ActionButton extends StatelessWidget {
 // ── Error body ──────────────────────────────────────────────────────────────
 
 class _ErrorBody extends StatelessWidget {
-  const _ErrorBody({
-    required this.message,
-    this.icon = Icons.error_outline,
-  });
+  const _ErrorBody({required this.message, this.icon = Icons.error_outline});
 
   final String message;
   final IconData icon;
@@ -417,10 +417,7 @@ class _ErrorBody extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 15,
-                color: AppColors.textSub,
-              ),
+              style: const TextStyle(fontSize: 15, color: AppColors.textSub),
             ),
           ],
         ),

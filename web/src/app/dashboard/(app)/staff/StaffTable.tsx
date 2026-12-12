@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { SMS_ENABLED } from "@/lib/flags";
 import { Modal } from "../_components/Modal";
 import { Spinner } from "../_components/Spinner";
 
@@ -242,7 +243,9 @@ export function StaffTable({
                 </td>
                 <td className="px-4 py-3 align-top">
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
-                    {(Object.keys(PERMISSION_LABELS) as (keyof Permissions)[]).map(
+                    {(Object.keys(PERMISSION_LABELS) as (keyof Permissions)[])
+                      .filter((key) => SMS_ENABLED || key !== "sms")
+                      .map(
                       (key) => (
                         <label
                           key={key}

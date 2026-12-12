@@ -48,6 +48,7 @@ const deps: WorkerDeps = {
   config: {
     business: DEFAULT_BUSINESS, // replaced per request
     metaTemplate: Deno.env.get("META_BILL_TEMPLATE") ?? "",
+    smsEnabled: Deno.env.get("SMS_ENABLED") === "true",
     smsTemplateId: Deno.env.get("MSG91_BILL_TEMPLATE_ID") ?? "",
     billPageBase: Deno.env.get("BILL_PAGE_BASE") ?? "",
   },

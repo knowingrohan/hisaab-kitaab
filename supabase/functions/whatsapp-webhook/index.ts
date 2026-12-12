@@ -8,6 +8,7 @@ const deps: WebhookDeps = {
   appSecret: Deno.env.get("META_APP_SECRET") ?? "",
   verifyToken: Deno.env.get("META_VERIFY_TOKEN") ?? "",
   config: {
+    smsEnabled: Deno.env.get("SMS_ENABLED") === "true",
     smsTemplateId: Deno.env.get("MSG91_BILL_TEMPLATE_ID") ?? "",
     billPageBase: Deno.env.get("BILL_PAGE_BASE") ?? "",
   },
