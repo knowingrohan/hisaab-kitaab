@@ -1,20 +1,19 @@
 # Status
 
-Updated 2026-12-12 13:52 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-13 00:06 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
-This session set up WhatsApp Business API on Meta, committed the SMS-off and WhatsApp-button
-work (`eb3d791`), and changed the app, bills and dashboard to Santhe Ledger branding with generic
-bill wording (`59ee869`). A `hello_world` test message reached a phone. `monthly_bill` and
-`login_code` were still in review at 13:52.
+Hosted Supabase is restored. All 19 migrations are recorded. One duplicate test customer was
+deactivated with its entry preserved. No active flat conflicts remain. One developer and one
+admin are registered. The admin also matches active test staff. Admin takes precedence.
 
-**Next step:** check the template status with the `whatsapp-business-tools` MCP
-(`whatsapp_biz_list_templates`, account `1198249482858913`). When the `monthly_bill` review
-ends, update it to the new wording below. Once that is approved, send a sample bill with a PDF
-from the test number. The MCP cannot send from a test number or create login templates; use
-API Setup and WhatsApp Manager in Chrome. Sending needs a temporary token, which the user
-generates.
+**Next step** Update web login for phone OTP and replace legacy role checks in
+`web/src/proxy.ts`, dashboard layout and admin page. Test both roles and deny staff access.
+The current dashboard blocks the new roles. OTP delivery has not been tested.
+
+Meta templates were in review on Dec 12. Recheck account `1198249482858913` in WhatsApp
+Manager. Test sends need a user-generated temporary token and API Setup.
 
 State outside git:
 - Meta: portfolio Santhe Fresh `1525141282808860` (unverified, profile incomplete, the user is
@@ -29,7 +28,7 @@ State outside git:
   stays Santhe Fresh. Request "Santhe Ledger" as the WhatsApp sender name, and set the business
   name to it in Settings at go-live, since bills show that value.
 - The WhatsApp MCP server is in the user's local Claude config, not the repo.
-- Hosted Supabase `hodydebjtjejmhnctjlv` was `INACTIVE` on 2026-12-11; not rechecked.
+- Hosted Supabase `hodydebjtjejmhnctjlv` restored and verified 2026-12-12. All 19 migrations verified. One developer and one admin registered.
 - Flutter `.env` points at the emulator's local Supabase; `web/.env.local` at the hosted
   project. `knowingrohans-projects/web` has no production Vercel env vars.
 - `.env`, `skills-lock.json` and `supabase/config.toml` have local edits, left uncommitted on
@@ -45,20 +44,18 @@ State outside git:
 
 ## Next
 
-1. When the `monthly_bill` review ends, update it to the client's new wording (see Handoff).
+1. Update web login and role checks as described above.
+2. When the `monthly_bill` review ends, update it to the client's new wording (see Handoff).
    Once that is approved, send a sample to a phone.
-2. Restore hosted Supabase, then run `supabase migration list --linked` and the
-   [duplicate queries](README.md#pre-migration-duplicate-checks) before pushing.
 3. With the client's details: complete the Meta profile, verify the business, add the real
    number and payment method, and submit both templates again.
 4. With the user's OK, create the permanent token. Set the Supabase secrets
    (`META_LOGIN_TEMPLATE=login_code`, `META_BILL_TEMPLATE=monthly_bill`,
    `META_TEMPLATE_LANG=en`) and the `whatsapp-webhook` URL.
-5. Fix the web panel's role names and login.
-6. Configure Vercel, Zoho, the phone provider, hooks and Vault
+5. Configure Vercel, Zoho, the phone provider, hooks and Vault
    ([deployment steps](README.md#deploying-the-backend)). Confirm the Play upload key; the
    client still has to finish Play Console identity verification.
-7. Smoke test login, billing and payments before reconciling Khatabook balances.
+6. Smoke test login, billing and payments before reconciling Khatabook balances.
 
 ## Bugs and requests
 
@@ -70,7 +67,7 @@ State outside git:
 - The web panel still uses Google OAuth and needs an update for phone login. It also checks
   the old role names `owner` / `super_admin` (`web/src/proxy.ts:52`, dashboard `layout.tsx`,
   `admin/page.tsx`), but `get_my_role()` now returns `admin` / `developer`, so everyone is
-  locked out once the phone-roles migration is live.
+  locked out now that the phone-roles migration is live.
 - The "WhatsApp reminder template" setting no longer affects any message; remove it?
 - `CLAUDE.md` still describes the old owner/staff/customer roles.
 - Import: skipped-row line numbers drift after a quoted CSV field that spans lines.
@@ -103,7 +100,7 @@ State outside git:
 - Tasks 11–13 against real Zoho, Meta and MSG91; only run locally without credentials.
 - Android device flow, realtime ledger refresh on device, live WhatsApp/SMS delivery.
 - Report PDF/CSV share sheet and the import file picker on an Android device.
-- Remote Supabase availability, the existing data duplicate check, `pg_cron` on remote.
+- Hosted `pg_cron` configuration.
 - Khatabook export contents, provider rates in writing, and applicable UPI charges.
 - WhatsApp bill buttons and the SMS-off login screen on a device.
 - The Santhe Ledger wording on a device, and pgTAP after the fallback name changed in
