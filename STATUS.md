@@ -1,18 +1,20 @@
 # Status
 
-Updated 2026-12-12 13:15 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-12 13:52 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
-This session set up WhatsApp Business API for the client on Meta and committed the SMS-off
-and WhatsApp-button work (`eb3d791`). A `hello_world` test message reached a phone.
-`monthly_bill` and `login_code` were still in review at the last check.
+This session set up WhatsApp Business API on Meta, committed the SMS-off and WhatsApp-button
+work (`eb3d791`), and changed the app, bills and dashboard to Santhe Ledger branding with generic
+bill wording (`59ee869`). A `hello_world` test message reached a phone. `monthly_bill` and
+`login_code` were still in review at 13:52.
 
 **Next step:** check the template status with the `whatsapp-business-tools` MCP
 (`whatsapp_biz_list_templates`, account `1198249482858913`). When the `monthly_bill` review
-ends, update its wording (below); once approved, send a sample bill with a PDF from the test number. The MCP cannot send from a test number or
-create login templates; use API Setup and WhatsApp Manager in Chrome. Sending needs a fresh
-temporary token, which the user generates.
+ends, update it to the new wording below. Once that is approved, send a sample bill with a PDF
+from the test number. The MCP cannot send from a test number or create login templates; use
+API Setup and WhatsApp Manager in Chrome. Sending needs a temporary token, which the user
+generates.
 
 State outside git:
 - Meta: portfolio Santhe Fresh `1525141282808860` (unverified, profile incomplete, the user is
