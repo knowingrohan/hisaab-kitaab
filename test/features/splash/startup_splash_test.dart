@@ -217,7 +217,7 @@ void main() {
       isNotNull,
     );
 
-    final footer = find.text('Santhe Fresh');
+    final footer = find.byType(LinearProgressIndicator);
     await tester.ensureVisible(footer);
     await tester.pumpAndSettle();
     expect(tester.getBottomRight(footer).dy, lessThanOrEqualTo(296));

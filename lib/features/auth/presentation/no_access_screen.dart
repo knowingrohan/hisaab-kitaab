@@ -25,7 +25,7 @@ class NoAccessScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                'Ask Santhe Fresh to add you',
+                'Ask your Santhe Ledger admin to add you',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),

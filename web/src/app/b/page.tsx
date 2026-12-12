@@ -1,10 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 // SMS links are `<BILL_PAGE_BASE>?<token>`: DLT templates only allow the variable part after '?'.
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Your bill", robots: { index: false, follow: false } };
 
 const TOKEN = /^[0-9a-f]{48}$/;
 

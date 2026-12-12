@@ -21,7 +21,7 @@ export default async function DashboardLayout({
           className="flex items-center justify-between px-4 py-3 text-white sm:px-6"
           style={{ background: "linear-gradient(135deg, #002560, #1A4FAA)" }}
         >
-          <span className="font-semibold md:hidden">Hisaab Kitaab</span>
+          <span className="font-semibold md:hidden">Santhe Ledger</span>
           <span className="hidden text-sm opacity-80 md:block">
             {role === "super_admin" ? "Super Admin panel" : "Owner panel"}
           </span>

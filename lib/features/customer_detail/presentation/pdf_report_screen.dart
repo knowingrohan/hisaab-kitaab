@@ -683,7 +683,7 @@ class _SummaryBoxes extends StatelessWidget {
       children: [
         Expanded(
           child: _SummaryBox(
-            label: 'TOTAL LAUNDRY',
+            label: 'TOTAL BILLED',
             value: '₹$totalGave',
             color: AppColors.gaveRed,
             bgColor: AppColors.gaveRedLight,
@@ -870,7 +870,7 @@ class _TransactionTable extends StatelessWidget {
                           child: Text(
                             t.description?.isNotEmpty == true
                                 ? t.description!
-                                : (isGave ? 'Laundry' : 'Payment'),
+                                : (isGave ? 'Entry' : 'Payment'),
                             style: const TextStyle(
                               fontSize: 11,
                               color: AppColors.textPrimary,

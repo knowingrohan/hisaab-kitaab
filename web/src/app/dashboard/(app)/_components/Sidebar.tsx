@@ -28,7 +28,7 @@ export function Sidebar({ isSuperAdmin }: { isSuperAdmin: boolean }) {
     >
       <div className="flex items-center justify-between px-3 py-4">
         {!collapsed && (
-          <span className="truncate text-sm font-semibold text-[#003886]">Hisaab Kitaab</span>
+          <span className="truncate text-sm font-semibold text-[#003886]">Santhe Ledger</span>
         )}
         <button
           onClick={() => setCollapsed((value) => !value)}

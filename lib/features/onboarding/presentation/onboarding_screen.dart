@@ -216,14 +216,6 @@ class _WelcomeStep extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'by Santhe Fresh',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withAlpha(150),
-                        letterSpacing: 0.5,
-                      ),
-                    ),
                     const SizedBox(height: 6),
                     Text(
                       'Customer ledger and payment tracking for owners and staff',
@@ -539,7 +531,7 @@ class _ProfileFields extends StatelessWidget {
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(
             labelText: 'Business Name',
-            hintText: 'e.g. Ramesh Iron & Laundry',
+            hintText: 'e.g. Santhe Ledger',
             prefixIcon: Icon(Icons.store_outlined),
           ),
           onChanged: (_) => onChanged(),

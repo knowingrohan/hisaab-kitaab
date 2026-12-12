@@ -10,7 +10,7 @@ const BUCKET = "bills";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SELF_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/send-bills`;
 const PAGE = 1000; // PostgREST's default max rows per request
-const DEFAULT_BUSINESS = "Santhe Fresh";
+const DEFAULT_BUSINESS = "Santhe Ledger";
 
 // deno-lint-ignore no-explicit-any
 function must<T>(res: { data: T; error: any }, what: string): T {

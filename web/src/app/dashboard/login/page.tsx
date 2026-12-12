@@ -19,16 +19,13 @@ export default function LoginPage() {
       <div className="bg-white rounded-2xl shadow-sm border border-[#E2E4E9] p-10 w-full max-w-sm text-center">
         <Image
           src="/logo.png"
-          alt="Santhe Fresh"
+          alt=""
           width={56}
           height={56}
           className="mx-auto mb-4 rounded-xl"
         />
-        <p className="text-sm font-semibold tracking-wide text-[#5D5F5F] mb-1">
-          Santhe Fresh
-        </p>
         <h1 className="text-xl font-semibold text-[#1A1C1C] mb-1">
-          Hisaab Kitaab
+          Santhe Ledger
         </h1>
         <p className="text-sm text-[#5D5F5F] mb-8">Owner &amp; admin panel</p>
         <button

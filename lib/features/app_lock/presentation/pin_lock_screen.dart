@@ -90,14 +90,6 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                       fontWeight: FontWeight.w800,
                     ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                'by Santhe Fresh',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.white38,
-                      letterSpacing: 0.5,
-                    ),
-              ),
               const SizedBox(height: 8),
               Text(
                 'Enter PIN to unlock',

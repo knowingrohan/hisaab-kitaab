@@ -219,7 +219,7 @@ class _BalanceSummary extends StatelessWidget {
                     color: Color(0xFFB0C6FF),
                   ),
                   children: [
-                    const TextSpan(text: 'Laundry: '),
+                    const TextSpan(text: 'Billed: '),
                     TextSpan(
                       text: '₹${customer.totalGave}',
                       style: const TextStyle(color: Color(0xFFFCA5A5)),
@@ -276,8 +276,8 @@ class _QuickActions extends StatelessWidget {
     final upiId = config?.upiId;
     final amount = customer.balance;
     final msg = upiId != null && upiId.isNotEmpty
-        ? 'Hi, I want to pay ₹$amount for laundry. UPI: $upiId'
-        : 'Hi, I want to pay ₹$amount for my laundry bill.';
+        ? 'Hi, I want to pay my bill of ₹$amount. UPI: $upiId'
+        : 'Hi, I want to pay my bill of ₹$amount.';
 
     final digits = phone.replaceAll(RegExp(r'\D'), '');
     final uri = Uri.parse(

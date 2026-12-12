@@ -76,7 +76,7 @@ export function CustomerLedgerActions({ customerId }: { customerId: string }) {
             </Field>
           </div>
           <Field label="Description" className="mt-3">
-            <input name="description" placeholder="Laundry pickup, uniforms..." className={inputClass} />
+            <input name="description" placeholder="What is this for?" className={inputClass} />
           </Field>
           <button
             disabled={isPending}

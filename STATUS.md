@@ -9,8 +9,8 @@ and WhatsApp-button work (`eb3d791`). A `hello_world` test message reached a pho
 `monthly_bill` and `login_code` were still in review at the last check.
 
 **Next step:** check the template status with the `whatsapp-business-tools` MCP
-(`whatsapp_biz_list_templates`, account `1198249482858913`). Once `monthly_bill` is approved,
-send a sample bill with a PDF from the test number. The MCP cannot send from a test number or
+(`whatsapp_biz_list_templates`, account `1198249482858913`). When the `monthly_bill` review
+ends, update its wording (below); once approved, send a sample bill with a PDF from the test number. The MCP cannot send from a test number or
 create login templates; use API Setup and WhatsApp Manager in Chrome. Sending needs a fresh
 temporary token, which the user generates.
 
@@ -19,6 +19,13 @@ State outside git:
   the only admin); app Santhe Ledger `3368502143342586` (unpublished); test number
   +1 555 636 9048, phone number ID `1530330596825980`.
 - Both templates are on the **test** account and must be submitted again on the real one.
+- The client changed the `monthly_bill` wording on 2026-12-12. Meta refuses edits while it is in
+  review, so the test copy still has the old text. Use this on both accounts:
+  `Hello {{1}}, your bill is ₹{{2}}. View and pay here: {{3}} Thank you for using Santhe Ledger.`
+- Branding: Santhe Ledger is the app that sends bills, Santhe Fresh is the parent brand. Bills can
+  be for anything. The app, bills and dashboard must say only "Santhe Ledger"; the public site
+  stays Santhe Fresh. Request "Santhe Ledger" as the WhatsApp sender name, and set the business
+  name to it in Settings at go-live, since bills show that value.
 - The WhatsApp MCP server is in the user's local Claude config, not the repo.
 - Hosted Supabase `hodydebjtjejmhnctjlv` was `INACTIVE` on 2026-12-11; not rechecked.
 - Flutter `.env` points at the emulator's local Supabase; `web/.env.local` at the hosted
@@ -36,7 +43,8 @@ State outside git:
 
 ## Next
 
-1. Send a sample `monthly_bill` to a phone once it is approved.
+1. When the `monthly_bill` review ends, update it to the client's new wording (see Handoff).
+   Once that is approved, send a sample to a phone.
 2. Restore hosted Supabase, then run `supabase migration list --linked` and the
    [duplicate queries](README.md#pre-migration-duplicate-checks) before pushing.
 3. With the client's details: complete the Meta profile, verify the business, add the real
@@ -96,4 +104,7 @@ State outside git:
 - Remote Supabase availability, the existing data duplicate check, `pg_cron` on remote.
 - Khatabook export contents, provider rates in writing, and applicable UPI charges.
 - WhatsApp bill buttons and the SMS-off login screen on a device.
+- The Santhe Ledger wording on a device, and pgTAP after the fallback name changed in
+  `20261211000008_bill_page.sql` (needs `supabase db reset` locally). Play screenshots that show
+  the old wording need retaking.
 - `monthly_bill` and `login_code` sends; only Meta's `hello_world` sample has been received.

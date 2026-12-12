@@ -163,7 +163,7 @@ class _SplashBrand extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Smart Press & Laundry Khata',
+          'Smart Khata for your business',
           textAlign: TextAlign.center,
           style: textTheme.bodyMedium?.copyWith(
             color: const Color(0xFFD7E5FB),
@@ -198,15 +198,6 @@ class _SplashFooter extends StatelessWidget {
                 backgroundColor: Colors.white24,
                 color: const Color(0xFFB6D5FF),
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Santhe Fresh',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: const Color(0xFFCADBF5),
-              letterSpacing: 0.5,
             ),
           ),
         ],

@@ -23,7 +23,7 @@ AS $$
     SELECT * FROM run WHERE n > COALESCE((SELECT max(n) FROM run WHERE running <= 0), 0)
   )
   SELECT json_build_object(
-    'business', COALESCE((SELECT business_name FROM public.app_config LIMIT 1), 'Santhe Fresh'),
+    'business', COALESCE((SELECT business_name FROM public.app_config LIMIT 1), 'Santhe Ledger'),
     'society',  s.name,
     'flat',     c.flat_number,
     'name',     c.name,
