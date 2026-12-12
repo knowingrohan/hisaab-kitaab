@@ -1,42 +1,54 @@
 # Status
 
-Updated 2026-12-11 20:20 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-12 13:15 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
-This session finished the splash and the unified start screen (slides on top, phone and
-OTP sign-in below; the separate login screen is gone). On the Medium_Phone emulator the
-start screen and keyboard layout look right. The OTP step and post-sign-in routing were not
-tried on a device because hosted Supabase is inactive. `site/` (static HTML pages) is
-untracked and was left alone; ask the user whether it belongs in the repo. Release signing
-still needs the Play upload key.
+This session set up WhatsApp Business API for the client on Meta and committed the SMS-off
+and WhatsApp-button work (`eb3d791`). A `hello_world` test message reached a phone.
+`monthly_bill` and `login_code` were still in review at the last check.
 
-**Next step:** restore the hosted Supabase project `hodydebjtjejmhnctjlv`, then run
-`supabase migration list --linked` and the [duplicate queries](README.md#pre-migration-duplicate-checks).
-The CLI reports `INACTIVE` and the linked database connection failed.
+**Next step:** check the template status with the `whatsapp-business-tools` MCP
+(`whatsapp_biz_list_templates`, account `1198249482858913`). Once `monthly_bill` is approved,
+send a sample bill with a PDF from the test number. The MCP cannot send from a test number or
+create login templates; use API Setup and WhatsApp Manager in Chrome. Sending needs a fresh
+temporary token, which the user generates.
 
 State outside git:
-- Flutter `.env` points at the emulator's local Supabase. `web/.env.local` points
-  at the hosted project. `knowingrohans-projects/web` has no production Vercel env vars.
-- Local edits in `.env`, `skills-lock.json`, and `supabase/config.toml` are outside
-  the release commit. The Play upload key and `android/key.properties` are pending.
+- Meta: portfolio Santhe Fresh `1525141282808860` (unverified, profile incomplete, the user is
+  the only admin); app Santhe Ledger `3368502143342586` (unpublished); test number
+  +1 555 636 9048, phone number ID `1530330596825980`.
+- Both templates are on the **test** account and must be submitted again on the real one.
+- The WhatsApp MCP server is in the user's local Claude config, not the repo.
+- Hosted Supabase `hodydebjtjejmhnctjlv` was `INACTIVE` on 2026-12-11; not rechecked.
+- Flutter `.env` points at the emulator's local Supabase; `web/.env.local` at the hosted
+  project. `knowingrohans-projects/web` has no production Vercel env vars.
+- `.env`, `skills-lock.json` and `supabase/config.toml` have local edits, left uncommitted on
+  purpose. The Play upload key and `android/key.properties` are pending.
 
 ## Now
 
-- Task 16 deployment and end-to-end smoke testing are pending on `feat/mvp-ledger`.
-- Local checks passed: 131 pgTAP, 58 Deno tests, 59 Flutter tests, `flutter analyze`,
-  Next.js production build, and duplicate queries against the seed data.
+- Task 16 deployment and smoke testing are pending on `feat/mvp-ledger`.
+- Waiting on Meta: review of the two templates.
+- Waiting on the client: legal name, GST or Udyam certificate, registered address, business
+  phone, a new SIM for WhatsApp, a payment card, the owner's Facebook email, and whether the
+  laundry is the same legal business as the fruit and vegetable shop.
 
 ## Next
 
-1. Restore Supabase and review the migration list and duplicates before pushing.
-2. Confirm the Play upload key or secure backup destination for a new key. The client
-   still needs to complete Play Console identity verification.
-3. Configure Vercel and deploy the `/b?<token>` page. Configure the Supabase phone
-   provider, hooks, Vault and Edge Function secrets, and Meta, MSG91 and Zoho accounts.
-   See the [deployment steps](README.md#deploying-the-backend).
-4. Build with hosted client settings and the Play upload key. Smoke test login,
-   billing, test payments, and SMS fallback before reconciling Khatabook balances.
+1. Send a sample `monthly_bill` to a phone once it is approved.
+2. Restore hosted Supabase, then run `supabase migration list --linked` and the
+   [duplicate queries](README.md#pre-migration-duplicate-checks) before pushing.
+3. With the client's details: complete the Meta profile, verify the business, add the real
+   number and payment method, and submit both templates again.
+4. With the user's OK, create the permanent token. Set the Supabase secrets
+   (`META_LOGIN_TEMPLATE=login_code`, `META_BILL_TEMPLATE=monthly_bill`,
+   `META_TEMPLATE_LANG=en`) and the `whatsapp-webhook` URL.
+5. Fix the web panel's role names and login.
+6. Configure Vercel, Zoho, the phone provider, hooks and Vault
+   ([deployment steps](README.md#deploying-the-backend)). Confirm the Play upload key; the
+   client still has to finish Play Console identity verification.
+7. Smoke test login, billing and payments before reconciling Khatabook balances.
 
 ## Bugs and requests
 
@@ -45,8 +57,12 @@ State outside git:
 - A Zoho link made just before a worker crash is never sent or cancelled (the webhook
   still credits it). Link expiry not set.
 - A Zoho payment with an unknown reference or paise amount is only logged, not stored.
-- Overdue card **Remind** button still uses the old manual WhatsApp + UPI message.
-- The web panel still uses Google OAuth and needs an update for phone login.
+- The web panel still uses Google OAuth and needs an update for phone login. It also checks
+  the old role names `owner` / `super_admin` (`web/src/proxy.ts:52`, dashboard `layout.tsx`,
+  `admin/page.tsx`), but `get_my_role()` now returns `admin` / `developer`, so everyone is
+  locked out once the phone-roles migration is live.
+- The "WhatsApp reminder template" setting no longer affects any message; remove it?
+- `CLAUDE.md` still describes the old owner/staff/customer roles.
 - Import: skipped-row line numbers drift after a quoted CSV field that spans lines.
 - `excel` pins `archive` 3.x; revisit when `excel` moves to archive 4.
 - MSG91 bill variables and the Meta bill template order are guesses until approved.
@@ -79,3 +95,5 @@ State outside git:
 - Report PDF/CSV share sheet and the import file picker on an Android device.
 - Remote Supabase availability, the existing data duplicate check, `pg_cron` on remote.
 - Khatabook export contents, provider rates in writing, and applicable UPI charges.
+- WhatsApp bill buttons and the SMS-off login screen on a device.
+- `monthly_bill` and `login_code` sends; only Meta's `hello_world` sample has been received.
