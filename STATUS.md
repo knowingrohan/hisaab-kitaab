@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-13 00:06 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-13 00:11 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
@@ -8,9 +8,8 @@ Hosted Supabase is restored. All 19 migrations are recorded. One duplicate test 
 deactivated with its entry preserved. No active flat conflicts remain. One developer and one
 admin are registered. The admin also matches active test staff. Admin takes precedence.
 
-**Next step** Update web login for phone OTP and replace legacy role checks in
-`web/src/proxy.ts`, dashboard layout and admin page. Test both roles and deny staff access.
-The current dashboard blocks the new roles. OTP delivery has not been tested.
+**Next step** Verify hosted WhatsApp delivery and web login with real accounts. Check that
+admins and developers can enter, only developers can open /dashboard/admin, and staff are denied.
 
 Meta templates were in review on Dec 12. Recheck account `1198249482858913` in WhatsApp
 Manager. Test sends need a user-generated temporary token and API Setup.
@@ -44,7 +43,7 @@ State outside git:
 
 ## Next
 
-1. Update web login and role checks as described above.
+1. Hosted phone login and the signed send-sms-hook are enabled with the Meta test sender and login_code (en). Set META_ACCESS_TOKEN and verify template approval and test recipients before testing delivery. Developer, admin and staff-only records exist, each without a matching phone Auth user at last check.
 2. When the `monthly_bill` review ends, update it to the client's new wording (see Handoff).
    Once that is approved, send a sample to a phone.
 3. With the client's details: complete the Meta profile, verify the business, add the real
@@ -64,10 +63,6 @@ State outside git:
 - A Zoho link made just before a worker crash is never sent or cancelled (the webhook
   still credits it). Link expiry not set.
 - A Zoho payment with an unknown reference or paise amount is only logged, not stored.
-- The web panel still uses Google OAuth and needs an update for phone login. It also checks
-  the old role names `owner` / `super_admin` (`web/src/proxy.ts:52`, dashboard `layout.tsx`,
-  `admin/page.tsx`), but `get_my_role()` now returns `admin` / `developer`, so everyone is
-  locked out now that the phone-roles migration is live.
 - The "WhatsApp reminder template" setting no longer affects any message; remove it?
 - `CLAUDE.md` still describes the old owner/staff/customer roles.
 - Import: skipped-row line numbers drift after a quoted CSV field that spans lines.
