@@ -10,13 +10,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // If not provided, Sentry runs in no-op mode (no events sent).
 const _sentryDsn = String.fromEnvironment('SENTRY_DSN', defaultValue: '');
 
+// Overrides the .env URL, e.g. http://127.0.0.1:54321 for a USB phone using the
+// local Supabase through `adb reverse`.
+const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await dotenv.load();
 
   await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
+    url: _supabaseUrl.isEmpty ? dotenv.env['SUPABASE_URL']! : _supabaseUrl,
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 

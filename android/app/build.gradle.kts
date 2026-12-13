@@ -38,6 +38,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Santhe Ledger"
     }
 
     signingConfigs {
@@ -50,6 +51,14 @@ android {
     }
 
     buildTypes {
+        // --android-project-arg appIdSuffix=.validate installs a debug build
+        // beside the real app.
+        debug {
+            (findProperty("appIdSuffix") as String?)?.let {
+                applicationIdSuffix = it
+                manifestPlaceholders["appLabel"] = "Santhe Ledger $it"
+            }
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
         }
