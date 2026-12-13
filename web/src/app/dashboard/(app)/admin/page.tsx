@@ -1,3 +1,4 @@
+import { canAccessAdmin } from "@/lib/dashboard-auth";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { StatCard } from "../_components/StatCard";
@@ -7,14 +8,14 @@ import { formatRupees } from "../_lib/format";
 export default async function AdminPage() {
   const supabase = await createClient();
   const { data: role } = await supabase.rpc("get_my_role");
-  if (role !== "super_admin") redirect("/dashboard");
+  if (!canAccessAdmin(role)) redirect("/dashboard");
 
-  const [config, customers, { data: staff }, { data: coOwners }] =
+  const [config, customers, { data: staff }, { data: admins }] =
     await Promise.all([
       getAppConfig(supabase),
       getCustomersWithBalances(supabase),
-      supabase.from("staff").select("id, name, email, is_active"),
-      supabase.from("co_owners").select("email, is_developer, created_at"),
+      supabase.from("staff").select("id"),
+      supabase.from("admins").select("phone, is_developer"),
     ]);
 
   const outstanding = customers.reduce((sum, customer) => sum + customer.balance, 0);
@@ -23,7 +24,7 @@ export default async function AdminPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-[#1A1C1C]">Super Admin</h1>
+        <h1 className="text-xl font-semibold text-[#1A1C1C]">Developer</h1>
         <p className="mt-1 text-sm text-[#5D5F5F]">
           Cross-panel operational snapshot for the current Supabase project.
         </p>
@@ -60,11 +61,11 @@ export default async function AdminPage() {
             <h2 className="font-semibold text-[#1A1C1C]">Access</h2>
           </div>
           <div className="divide-y divide-[#E2E4E9]">
-            {(coOwners ?? []).map((owner) => (
-              <div key={owner.email} className="flex items-center justify-between px-4 py-3 text-sm">
-                <span className="text-[#1A1C1C]">{owner.email}</span>
+            {(admins ?? []).map((owner) => (
+              <div key={owner.phone} className="flex items-center justify-between px-4 py-3 text-sm">
+                <span className="text-[#1A1C1C]">{owner.phone}</span>
                 <span className="rounded-full bg-[#F0F2F5] px-3 py-1 text-xs font-semibold text-[#5D5F5F]">
-                  {owner.is_developer ? "Developer" : "Co-owner"}
+                  {owner.is_developer ? "Developer" : "Admin"}
                 </span>
               </div>
             ))}

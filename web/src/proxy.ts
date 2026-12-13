@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_ADMIN_PATHS = ["/dashboard/login", "/dashboard/auth/callback"];
+import { canAccessAdmin, canAccessDashboard } from "@/lib/dashboard-auth";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -33,33 +33,28 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isPublicPath = PUBLIC_ADMIN_PATHS.some((path) =>
-    pathname.startsWith(path)
-  );
-
-  if (!user) {
-    if (isPublicPath) return response;
-    return NextResponse.redirect(new URL("/dashboard/login", request.url));
+  const login = "/dashboard/login";
+  const onLogin = pathname === login || pathname === login + "/";
+  function redirect(path: string) {
+    const result = NextResponse.redirect(new URL(path, request.url));
+    for (const cookie of response.cookies.getAll()) result.cookies.set(cookie);
+    return result;
   }
 
-  if (isPublicPath) {
-    // Already signed in — send authenticated users straight to the dashboard.
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (!user) return onLogin ? response : redirect(login);
+
+  const { data: role, error } = await supabase.rpc("get_my_role");
+  if (error || !canAccessDashboard(role)) {
+    await supabase.auth.signOut({ scope: "local" });
+    if (onLogin) return response;
+    return redirect(login + (error ? "?error=role" : "?error=unauthorized"));
   }
 
-  const { data: role } = await supabase.rpc("get_my_role");
-
-  if (role !== "owner" && role !== "super_admin") {
-    await supabase.auth.signOut();
-    return NextResponse.redirect(
-      new URL("/dashboard/login?error=unauthorized", request.url)
-    );
-  }
-
+  const admin = pathname === "/dashboard/admin" || pathname.startsWith("/dashboard/admin/");
+  if (onLogin || (admin && !canAccessAdmin(role))) return redirect("/dashboard");
   return response;
 }
 
-// Scoped to /dashboard only — the public marketing site (/, etc.) is untouched.
 export const config = {
   matcher: ["/dashboard/:path*"],
 };

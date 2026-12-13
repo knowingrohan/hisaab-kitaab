@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Spinner } from "./Spinner";
 
-export function ProfileMenu({ email, role }: { email: string; role: string }) {
+export function ProfileMenu({ phone, role }: { phone: string; role: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -13,12 +13,12 @@ export function ProfileMenu({ email, role }: { email: string; role: string }) {
   async function logout() {
     setLoggingOut(true);
     const supabase = createClient();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     router.replace("/dashboard/login");
     router.refresh();
   }
 
-  const initial = email.charAt(0).toUpperCase();
+  const initial = role.charAt(0).toUpperCase();
 
   return (
     <div className="relative">
@@ -29,7 +29,7 @@ export function ProfileMenu({ email, role }: { email: string; role: string }) {
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-xs font-semibold">
           {initial}
         </span>
-        <span className="hidden sm:inline">{email}</span>
+        <span className="hidden sm:inline">{phone}</span>
       </button>
 
       {open && (
@@ -41,7 +41,7 @@ export function ProfileMenu({ email, role }: { email: string; role: string }) {
           />
           <div className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-lg border border-[#E2E4E9] bg-white text-[#1A1C1C] shadow-lg">
             <div className="border-b border-[#E2E4E9] px-4 py-3">
-              <p className="truncate text-sm font-medium">{email}</p>
+              <p className="truncate text-sm font-medium">{phone}</p>
               <p className="mt-0.5 text-xs capitalize text-[#5D5F5F]">{role.replace("_", " ")}</p>
             </div>
             <button

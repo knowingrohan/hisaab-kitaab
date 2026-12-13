@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { canAccessDashboard, canAccessAdmin } from "@/lib/dashboard-auth";
 import { createClient } from "@/lib/supabase/server";
 import { ProfileMenu } from "./_components/ProfileMenu";
 import { Sidebar } from "./_components/Sidebar";
@@ -12,10 +14,12 @@ export default async function DashboardLayout({
     data: { user },
   } = await supabase.auth.getUser();
   const { data: role } = await supabase.rpc("get_my_role");
+  if (!user || !canAccessDashboard(role)) redirect("/dashboard/login?error=unauthorized");
+  const developer = canAccessAdmin(role);
 
   return (
     <div className="flex min-h-screen bg-[#F0F2F5]">
-      <Sidebar isSuperAdmin={role === "super_admin"} />
+      <Sidebar isDeveloper={developer} />
       <div className="flex min-h-screen flex-1 flex-col">
         <header
           className="flex items-center justify-between px-4 py-3 text-white sm:px-6"
@@ -23,9 +27,9 @@ export default async function DashboardLayout({
         >
           <span className="font-semibold md:hidden">Santhe Ledger</span>
           <span className="hidden text-sm opacity-80 md:block">
-            {role === "super_admin" ? "Super Admin panel" : "Owner panel"}
+            {developer ? "Developer panel" : "Admin panel"}
           </span>
-          <ProfileMenu email={user?.email ?? "—"} role={role ?? "owner"} />
+          <ProfileMenu phone={user.phone ?? "—"} role={role} />
         </header>
         <nav className="flex gap-1 overflow-x-auto border-b border-[#E2E4E9] bg-white px-3 py-2 text-sm md:hidden">
           {[
@@ -34,7 +38,7 @@ export default async function DashboardLayout({
             { href: "/dashboard/overdue", label: "Overdue" },
             { href: "/dashboard/staff", label: "Staff" },
             { href: "/dashboard/settings", label: "Settings" },
-            ...(role === "super_admin" ? [{ href: "/dashboard/admin", label: "Admin" }] : []),
+            ...(developer ? [{ href: "/dashboard/admin", label: "Admin" }] : []),
           ].map((item) => (
             <a
               key={item.href}

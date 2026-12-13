@@ -12,11 +12,11 @@ const NAV_ITEMS = [
   { href: "/dashboard/settings", label: "Settings", icon: "⚙" },
 ];
 
-export function Sidebar({ isSuperAdmin }: { isSuperAdmin: boolean }) {
+export function Sidebar({ isDeveloper }: { isDeveloper: boolean }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
-  const items = isSuperAdmin
+  const items = isDeveloper
     ? [...NAV_ITEMS, { href: "/dashboard/admin", label: "Admin", icon: "★" }]
     : NAV_ITEMS;
 
