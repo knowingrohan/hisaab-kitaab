@@ -30,8 +30,9 @@ State outside git:
 - Hosted Supabase `hodydebjtjejmhnctjlv` restored and verified 2026-12-12. All 19 migrations verified. One developer and one admin registered.
 - Flutter `.env` points at the emulator's local Supabase; `web/.env.local` at the hosted
   project. `knowingrohans-projects/web` has no production Vercel env vars.
-- `.env`, `skills-lock.json` and `supabase/config.toml` have local edits, left uncommitted on
-  purpose. The Play upload key and `android/key.properties` are pending.
+- `.env`, `skills-lock.json` and `supabase/config.toml` are gitignored and exist only on this
+  machine. `config.toml` holds `verify_jwt = false` for the hook, webhook and `send-bills`
+  functions; deploying from a clone without it would break them. The Play upload key and `android/key.properties` are pending.
 
 ## Now
 
