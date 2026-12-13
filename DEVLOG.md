@@ -244,6 +244,7 @@ All 9 items built in a single session:
 
 | Date | Session | What was built | Status after |
 |------|---------|----------------|-------------|
+| 2026-12-13 06:06 | 32 | Committed the dashboard WhatsApp login (`6d9e927`). `.env` and `skills-lock.json` untracked (`d67d1c8`); `supabase/config.toml` stays tracked with Twilio placeholders (`30a6a42`). `e4c0c47`: shared amount formatter on add entry, edit entry and record payment; no time on history rows; `formatIndianPhone` accepts any input and is used on customer detail, Overdue, pending customers and the PDF invoice; "Added by" hidden when the name is missing. | flutter analyze clean, 69 Flutter and 3 web tests, web types and build passed. Not checked on a device. Both Meta templates still in review |
 | 2026-12-13 | 31 | Enabled hosted phone auth and deployed and connected the signed send-sms-hook with the Meta test sender. | 15 local tests passed. Public settings confirmed phone enabled and unsigned hook returned 401. Meta token and live OTP tests pending. |
 | 2026-12-13 | 30 | Checked hosted OTP prerequisites and role counts. Three dashboard tests passed. | Phone auth disabled, hook undeployed, credentials missing. No live OTP or template change. |
 | 2026-12-13 00:11 | 29 | Replaced dashboard Google login with WhatsApp OTP via the existing phone hook. Restricted dashboard to admins and developers and the Admin page to developers. Updated access list to use admins. | Three Node tests, TypeScript and production build passed. Live delivery and account checks pending. |

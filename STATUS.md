@@ -1,18 +1,24 @@
 # Status
 
-Updated 2026-12-13 00:11 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-13 06:06 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
-Hosted Supabase is restored. All 19 migrations are recorded. One duplicate test customer was
-deactivated with its entry preserved. No active flat conflicts remain. One developer and one
-admin are registered. The admin also matches active test staff. Admin takes precedence.
+This session committed the dashboard WhatsApp login (`6d9e927`), untracked `.env` and
+`skills-lock.json`, and fixed four app bugs (`e4c0c47`): letters in amounts, "12:00 AM" in history,
+raw phone numbers and "Added by Unknown". Nothing is half done; no emulator was started.
 
-**Next step** Verify hosted WhatsApp delivery and web login with real accounts. Check that
-admins and developers can enter, only developers can open /dashboard/admin, and staff are denied.
+**Next step** Recheck the templates on account `1198249482858913`. `login_code` and `monthly_bill`
+were still PENDING on 2026-12-13 06:06. Until `login_code` is approved nobody can sign in to the
+new dashboard, so do not deploy it. Once approved, follow Next 1 and test with real accounts:
+admins and developers can enter, only developers can open /dashboard/admin, staff are denied.
 
-Meta templates were in review on Dec 12. Recheck account `1198249482858913` in WhatsApp
-Manager. Test sends need a user-generated temporary token and API Setup.
+While waiting: check the app fixes on a device, and ask the user about the home header (proposal:
+move "Sign out" into Settings for admins, keep the icon for staff).
+
+Do not run `supabase config push` on the hosted project: `config.toml` has test numbers that accept
+123456 and placeholder Twilio values. `main` still tracks `.env` and `skills-lock.json`, so back
+them up before switching to it.
 
 State outside git:
 - Meta: portfolio Santhe Fresh `1525141282808860` (unverified, profile incomplete, the user is
@@ -27,7 +33,7 @@ State outside git:
   stays Santhe Fresh. Request "Santhe Ledger" as the WhatsApp sender name, and set the business
   name to it in Settings at go-live, since bills show that value.
 - The WhatsApp MCP server is in the user's local Claude config, not the repo.
-- Hosted Supabase `hodydebjtjejmhnctjlv` restored and verified 2026-12-12. All 19 migrations verified. One developer and one admin registered.
+- Hosted Supabase `hodydebjtjejmhnctjlv` restored and verified 2026-12-12. All 19 migrations verified. One developer and one admin registered; the admin also matches active test staff, and admin takes precedence.
 - Flutter `.env` points at the emulator's local Supabase; `web/.env.local` at the hosted
   project. `knowingrohans-projects/web` has no production Vercel env vars.
 - `.env` and `skills-lock.json` are gitignored and exist only on this machine. The Play upload key and `android/key.properties` are pending.
@@ -68,24 +74,13 @@ State outside git:
 - `excel` pins `archive` 3.x; revisit when `excel` moves to archive 4.
 - MSG91 bill variables and the Meta bill template order are guesses until approved.
 - Bill PDF uses built-in fonts: Hindi text and ₹ print as "?" / "Rs".
-- Found while capturing Play screenshots (2026-12-11, emulator):
-  - Amount fields accept letters: "10 shirts, 5 pants" went into the Add Entry
-    amount box. `entry_edit_sheet.dart:307`, `add_items_sheet.dart:254` and
-    `record_payment_screen.dart:183` set a number keyboard only; add
-    `FilteringTextInputFormatter.digitsOnly`.
-  - The transaction history shows "12:00 AM" on every past row (`transaction_table.dart:268`
-    formats `hh:mm a`). `entry_date` is a date with no time, so drop the time.
-  - Phones show raw as "919876543210" on customer detail and Overdue; format as
-    "+91 98765 43210".
-  - Customer cards say "Added by Unknown" when `createdByName` is null
-    (`customer_card.dart:119`); hide the line instead.
-  - Record Payment: one tap on "Online" did not switch the mode away from Cash. Not
-    confirmed; it may have been a tap timing issue.
-  - Home header: the business name wraps to 2 lines next to 4 icon buttons, which looks
-    crowded.
+- Home header: the business name wraps to 2 lines next to 4 icon buttons, which looks crowded.
+- Record Payment: a report that "Online" needed two taps did not reproduce in a widget test.
+  Recheck on a device.
 
 ## Not verified
 
+- The 2026-12-13 app fixes on a device: amount fields, history dates, phone format, "Added by" line.
 - Splash handoff on Android 11 and earlier, and with a live signed-in session.
 - Start screen OTP step, resend timer and role routing after sign-in on a device.
 - Bill page on a real phone from a real SMS link, and with a real Zoho link and PDF.
