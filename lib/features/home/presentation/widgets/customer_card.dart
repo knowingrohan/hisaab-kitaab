@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/money.dart';
 import 'package:hisaab_kitaab/features/home/ledger_view.dart';
 import 'package:hisaab_kitaab/features/reminders/presentation/widgets/whatsapp_send_button.dart';
 
@@ -22,7 +23,7 @@ class CustomerCard extends StatelessWidget {
         customer.balance > 0 && customer.balance >= alertThreshold;
     final balanceColor = switch (customer.balance) {
       > 0 => AppColors.gaveRed,
-      < 0 => AppColors.gotGreen,
+      < 0 => AppColors.gotGreenText,
       _ => AppColors.textSub,
     };
 
@@ -81,7 +82,7 @@ class CustomerCard extends StatelessWidget {
                           Text(
                             customer.societyName,
                             style: const TextStyle(
-                              color: AppColors.textMuted,
+                              color: AppColors.textSub,
                               fontSize: 12,
                             ),
                           ),
@@ -95,7 +96,7 @@ class CustomerCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '₹${customer.balance.abs()}',
+                        formatRupees(customer.balance.abs()),
                         style: TextStyle(
                           color: balanceColor,
                           fontSize: 18,
@@ -130,10 +131,12 @@ class CustomerCard extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        _InfoChip(label: '₹${customer.totalGave} billed'),
+                        _InfoChip(
+                          label: '${formatRupees(customer.totalGave)} billed',
+                        ),
                         if (customer.totalGot > 0)
                           _InfoChip(
-                            label: '₹${customer.totalGot} paid',
+                            label: '${formatRupees(customer.totalGot)} paid',
                             isGreen: true,
                           ),
                       ],
@@ -197,7 +200,9 @@ class _InfoChip extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: isGreen ? AppColors.gotGreen : AppColors.onPrimaryFixedVariant,
+          color: isGreen
+              ? AppColors.gotGreenText
+              : AppColors.onPrimaryFixedVariant,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),

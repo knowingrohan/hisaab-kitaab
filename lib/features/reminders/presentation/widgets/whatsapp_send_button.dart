@@ -42,13 +42,13 @@ class WhatsAppSendButton extends ConsumerWidget {
               const FaIcon(
                 FontAwesomeIcons.whatsapp,
                 size: 14,
-                color: AppColors.whatsappGreen,
+                color: AppColors.gotGreenText,
               ),
               const SizedBox(width: 5),
               Text(
                 label,
                 style: const TextStyle(
-                  color: AppColors.whatsappGreen,
+                  color: AppColors.gotGreenText,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),

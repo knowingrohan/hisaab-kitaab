@@ -66,8 +66,12 @@ class AppColors {
   static const gaveRed = Color(0xFFC0392B);
   static const gaveRedLight = Color(0xFFFDECEA);
   static const gotGreen = Color(0xFF16A34A);
+  /// Green for text on white: 5:1 contrast, where [gotGreen] is only 3.3:1.
+  static const gotGreenText = Color(0xFF15803D);
   static const gotGreenLight = Color(0xFFECFDF5);
   static const warnAmber = Color(0xFFF59E0B);
+  static const warnAmberLight = Color(0xFFFEF3C7);
+  static const warnAmberText = Color(0xFF78350F);
   static const textPrimary = Color(0xFF1A1C1C);
   static const textSub = Color(0xFF5D5F5F);
   static const textMuted = Color(0xFF9CA3AF);
