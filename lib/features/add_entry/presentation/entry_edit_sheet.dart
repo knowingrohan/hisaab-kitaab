@@ -5,6 +5,7 @@ import 'package:hisaab_kitaab/core/models/edit_record.dart';
 import 'package:hisaab_kitaab/core/models/transaction_item.dart';
 import 'package:hisaab_kitaab/core/repositories/entry_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/amount_input.dart';
 import 'package:hisaab_kitaab/features/customer_detail/providers/customer_detail_providers.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -305,6 +306,7 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                             controller: _amountCtrl,
                             enabled: _isOwner,
                             keyboardType: TextInputType.number,
+                            inputFormatters: [amountInputFormatter],
                             onChanged: (_) => setState(() {}),
                             style: TextStyle(
                               fontSize: 24,

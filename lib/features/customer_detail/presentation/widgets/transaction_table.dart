@@ -265,7 +265,7 @@ class _TransactionRow extends StatelessWidget {
     if (_isSameDay(date, now.subtract(const Duration(days: 1)))) {
       return 'Yesterday, ${DateFormat('d MMM').format(date)}';
     }
-    return DateFormat('d MMM yy • hh:mm a').format(date);
+    return DateFormat('d MMM yy').format(date);
   }
 
   bool _isSameDay(DateTime a, DateTime b) =>

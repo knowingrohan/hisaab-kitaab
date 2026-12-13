@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hisaab_kitaab/core/repositories/payment_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/amount_input.dart';
 import 'package:hisaab_kitaab/features/customer_detail/providers/customer_detail_providers.dart';
 
 class RecordPaymentScreen extends ConsumerStatefulWidget {
@@ -181,6 +182,7 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
                           child: TextField(
                             controller: _amountCtrl,
                             keyboardType: TextInputType.number,
+                            inputFormatters: [amountInputFormatter],
                             textInputAction: TextInputAction.next,
                             onSubmitted: (_) => _noteFocus.requestFocus(),
                             autofocus: true,

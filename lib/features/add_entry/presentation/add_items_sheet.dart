@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hisaab_kitaab/core/repositories/entry_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/amount_input.dart';
 import 'package:intl/intl.dart';
 
 /// Modal bottom sheet for logging an entry (bill) for a customer.
@@ -252,6 +253,7 @@ class _AddItemsSheetState extends ConsumerState<AddItemsSheet> {
                   child: TextField(
                     controller: _amountCtrl,
                     keyboardType: TextInputType.number,
+                    inputFormatters: [amountInputFormatter],
                     textInputAction: TextInputAction.next,
                     onSubmitted: (_) => _noteFocus.requestFocus(),
                     autofocus: true,

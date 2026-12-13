@@ -37,4 +37,25 @@ void main() {
     await tester.pump();
     expect(noteField.controller?.text, '19+1');
   });
+
+  testWidgets('amount ignores letters', (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: AddItemsSheet(
+              customerId: 'resident',
+              customerName: 'Amy',
+              flatNumber: 'B-2',
+            ),
+          ),
+        ),
+      ),
+    );
+    final amount = find.byType(TextField).first;
+
+    await tester.enterText(amount, '10 shirts, 5 pants');
+
+    expect(tester.widget<TextField>(amount).controller!.text, isEmpty);
+  });
 }

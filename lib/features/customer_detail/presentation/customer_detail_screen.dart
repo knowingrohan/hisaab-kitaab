@@ -10,6 +10,7 @@ import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/models/transaction_item.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/csv_exporter.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
 import 'package:hisaab_kitaab/features/add_entry/presentation/add_items_sheet.dart';
 import 'package:hisaab_kitaab/features/add_entry/presentation/entry_edit_sheet.dart';
 import 'package:hisaab_kitaab/features/customer_detail/presentation/widgets/customer_settings_sheet.dart';
@@ -389,7 +390,7 @@ class _GradientHeader extends StatelessWidget {
                           customer.phone!.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          customer.phone!,
+                          formatIndianPhone(customer.phone!),
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.65),
                             fontSize: 12,

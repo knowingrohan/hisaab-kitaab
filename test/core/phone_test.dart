@@ -23,4 +23,10 @@ void main() {
   test('formats normalised number for display', () {
     expect(formatIndianPhone('919876543210'), '+91 98765 43210');
   });
+  test('formats an unnormalised number for display', () {
+    expect(formatIndianPhone('98765 43210'), '+91 98765 43210');
+  });
+  test('leaves a number it cannot normalise unchanged', () {
+    expect(formatIndianPhone('12345'), '12345');
+  });
 }

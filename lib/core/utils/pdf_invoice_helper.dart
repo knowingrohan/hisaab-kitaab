@@ -14,6 +14,7 @@ import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/models/report_row.dart';
 import 'package:hisaab_kitaab/core/models/transaction_item.dart';
 import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
 import 'package:hisaab_kitaab/features/report/report_summary.dart';
 
 class PdfInvoiceHelper {
@@ -57,7 +58,7 @@ class PdfInvoiceHelper {
                 label: 'INVOICE',
                 subtitle:
                     '${customer.name}  •  ${customer.flatNumber}'
-                    '${customer.phone != null && customer.phone!.isNotEmpty ? "  •  ${customer.phone}" : ""}',
+                    '${customer.phone != null && customer.phone!.isNotEmpty ? "  •  ${formatIndianPhone(customer.phone!)}" : ""}',
                 date: _dateFormat.format(now),
                 bold: bold,
                 regular: regular,

@@ -10,6 +10,7 @@ import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/repositories/billing_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/config_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
 import 'package:hisaab_kitaab/features/reminders/presentation/bill_results_sheet.dart';
 import 'package:hisaab_kitaab/features/reminders/presentation/widgets/whatsapp_send_button.dart';
 import 'package:hisaab_kitaab/features/reminders/providers/reminder_providers.dart';
@@ -516,7 +517,7 @@ class _OverdueCardState extends State<_OverdueCard> {
                             ),
                             const SizedBox(width: 2),
                             Text(
-                              widget.customer.phone!,
+                              formatIndianPhone(widget.customer.phone!),
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textSub,

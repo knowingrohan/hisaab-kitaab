@@ -5,6 +5,7 @@ import 'package:hisaab_kitaab/core/models/customer.dart';
 import 'package:hisaab_kitaab/core/models/society.dart';
 import 'package:hisaab_kitaab/core/repositories/customer_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
+import 'package:hisaab_kitaab/core/utils/phone.dart';
 import 'package:hisaab_kitaab/features/home/providers/home_providers.dart';
 import 'package:hisaab_kitaab/shared/widgets/hk_gradient_header.dart';
 
@@ -226,7 +227,7 @@ class _PendingCard extends ConsumerWidget {
               if (customer.phone != null)
                 _InfoRow(
                   icon: Icons.phone_outlined,
-                  text: customer.phone!,
+                  text: formatIndianPhone(customer.phone!),
                 ),
               if (customer.email != null)
                 _InfoRow(

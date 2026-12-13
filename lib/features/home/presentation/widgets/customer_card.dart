@@ -66,14 +66,16 @@ class CustomerCard extends StatelessWidget {
                             height: 1.2,
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Added by ${customer.createdByName ?? 'Unknown'}',
-                          style: const TextStyle(
-                            color: AppColors.textSub,
-                            fontSize: 12,
+                        if (customer.createdByName case final name?) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            'Added by $name',
+                            style: const TextStyle(
+                              color: AppColors.textSub,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
+                        ],
                         if (customer.societyName.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           Text(
