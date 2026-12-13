@@ -60,7 +60,6 @@ web/node_modules/
 
 # Local-only config
 skills-lock.json
-supabase/config.toml
 
 # Supabase local temp
 supabase/.temp/
