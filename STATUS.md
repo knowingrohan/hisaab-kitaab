@@ -1,20 +1,21 @@
 # Status
 
-Updated 2026-12-13 06:06 IST. Goal: launch the MVP ledger app for Santhe Fresh.
+Updated 2026-12-13 07:19 IST. Goal: launch the MVP ledger app for Santhe Fresh.
 
 ## Handoff
 
-This session committed the dashboard WhatsApp login (`6d9e927`), untracked `.env` and
-`skills-lock.json`, and fixed four app bugs (`e4c0c47`): letters in amounts, "12:00 AM" in history,
-raw phone numbers and "Added by Unknown". Nothing is half done; no emulator was started.
+This session added a `.validate` debug build (`2f044d4`) and redesigned the home header and filter
+bar (`592ebf1`). Nothing is half done. The `.validate` app is on the user's phone, signed in as admin
+with demo data; it needs USB, the local Supabase and `adb reverse tcp:54321 tcp:54321`.
+`docs/header/` holds earlier mock images and is deliberately not committed.
 
 **Next step** Recheck the templates on account `1198249482858913`. `login_code` and `monthly_bill`
 were still PENDING on 2026-12-13 06:06. Until `login_code` is approved nobody can sign in to the
 new dashboard, so do not deploy it. Once approved, follow Next 1 and test with real accounts:
 admins and developers can enter, only developers can open /dashboard/admin, staff are denied.
 
-While waiting: check the app fixes on a device, and ask the user about the home header (proposal:
-move "Sign out" into Settings for admins, keep the icon for staff).
+While waiting: get the user's feedback on the new home screen outdoors, and check the app fixes on
+a device.
 
 Do not run `supabase config push` on the hosted project: `config.toml` has test numbers that accept
 123456 and placeholder Twilio values. `main` still tracks `.env` and `skills-lock.json`, so back
@@ -74,12 +75,13 @@ State outside git:
 - `excel` pins `archive` 3.x; revisit when `excel` moves to archive 4.
 - MSG91 bill variables and the Meta bill template order are guesses until approved.
 - Bill PDF uses built-in fonts: Hindi text and ₹ print as "?" / "Rs".
-- Home header: the business name wraps to 2 lines next to 4 icon buttons, which looks crowded.
 - Record Payment: a report that "Online" needed two taps did not reproduce in a widget test.
   Recheck on a device.
 
 ## Not verified
 
+- New home screen interactions on a device: search widening, society menu, avatar menu, overdue
+  banner, keyboard open and landscape. Only the initial screen was viewed.
 - The 2026-12-13 app fixes on a device: amount fields, history dates, phone format, "Added by" line.
 - Splash handoff on Android 11 and earlier, and with a live signed-in session.
 - Start screen OTP step, resend timer and role routing after sign-in on a device.
