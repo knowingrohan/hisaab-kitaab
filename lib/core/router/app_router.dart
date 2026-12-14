@@ -81,7 +81,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (onboardingDone == false && loc != '/onboarding') {
           return '/onboarding';
         }
-      } else if (loc == '/onboarding' || loc == '/import') {
+      } else if (const {
+        '/onboarding',
+        '/import',
+        '/settings',
+        '/staff',
+        '/pending-customers',
+      }.contains(loc.toLowerCase())) {
         return '/';
       }
 

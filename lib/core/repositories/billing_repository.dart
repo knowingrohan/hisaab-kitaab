@@ -30,10 +30,11 @@ BillingPreview billingPreview(List<CustomerWithBalance> overdue) {
   );
 }
 
-/// Admins bill every society; staff need `send_bills` and a society.
+/// Admins bill every society; staff need ledger access, billing permission and a society.
 bool canSendBills(UserRole? role) => switch (role) {
   AdminRole() => true,
-  StaffRole(:final societyId) => role.can('send_bills') && societyId != null,
+  StaffRole(:final societyId) =>
+    role.can('send_bills') && role.can('view_entries') && societyId != null,
   _ => false,
 };
 

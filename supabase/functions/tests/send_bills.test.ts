@@ -38,6 +38,7 @@ function makeDeps(over: {
   const calls: string[] = [];
   const updates: Record<string, unknown>[] = [];
   const smsCalls: { to: string; vars: Record<string, string> }[] = [];
+  let link = over.link;
   let selfInvoked = 0;
   const deps: WorkerDeps = {
     serviceKey: SERVICE_KEY,
@@ -45,18 +46,20 @@ function makeDeps(over: {
     db: {
       balance: () => Promise.resolve(over.balance ?? 600),
       customer: () => Promise.resolve({ name: "Asha", flat: "A-1", society: "Klassik", phone: "919800000001" }),
-      ledger: () => Promise.resolve({ entries: [], payments: [] }),
+      ledger: () => Promise.resolve({ entries: [{ amount: over.balance ?? 600, date: "2026-12-11", created_at: "1", note: null }], payments: [] }),
       updateBill: (id, fields) => {
         updates.push({ id, ...fields });
         return Promise.resolve();
       },
-      linkState: () => Promise.resolve(over.link ?? { link_status: "none", zoho_link_id: null, link_url: null }),
+      linkState: () => Promise.resolve(link ?? { link_status: "none", zoho_link_id: null, link_url: null }),
       requestCancel: (id) => {
         calls.push(`requestCancel:${id}`);
         return Promise.resolve();
       },
       markWaAttempted: () => Promise.resolve(over.waGuardFree ?? true),
-      setLinkOpen: () => {
+      reserveLink: () => Promise.resolve(true),
+      setLinkOpen: (_id, linkId, url) => {
+        if (over.linkOpenWins !== false) link = { link_status: "open", zoho_link_id: linkId, link_url: url };
         calls.push("setLinkOpen");
         return Promise.resolve(over.linkOpenWins ?? true);
       },
@@ -353,4 +356,72 @@ Deno.test("a bill whose error write also fails doesn't stop the rest", async () 
   m.deps.db.updateBill = (id, f) => id === "b0" ? Promise.reject(new Error("db down")) : update(id, f);
   const body = await (await handleSendBills(authed(), m.deps)).json();
   assertEquals(body.outcomes, { error: 1, sent_whatsapp: 1 });
+});
+
+Deno.test("monthly_bill uses only its three approved body variables and the private bill page", async () => {
+  const { deps } = makeDeps();
+  let sent: unknown[] = [];
+  deps.meta = (_phone, _template, components) => {
+    sent = components;
+    return Promise.resolve({ ok: true, messageId: "wa.test" });
+  };
+  assertEquals(await processBill(bill(), deps), "sent_whatsapp");
+  assertEquals(sent, [{ type: "body", parameters: [
+    { type: "text", text: "Asha" }, { type: "text", text: "600" },
+    { type: "text", text: "https://pay.example/b?tok123" },
+  ] }]);
+});
+
+Deno.test("no replacement link if a prior cancellation fails", async () => {
+  const { deps, calls } = makeDeps({
+    otherLinks: [{ id: "old", zoho_link_id: "prior", cancel_attempts: 1 }], cancelThrows: true,
+  });
+  assertEquals(await processBill(bill(), deps), "queued");
+  assertEquals(calls.includes("zoho.create"), false);
+});
+
+Deno.test("missing bill page URL fails before creating any payment link", async () => {
+  const { deps, calls } = makeDeps();
+  deps.config.billPageBase = "";
+  assertEquals(await processBill(bill(), deps), "queued");
+  assertEquals(calls.includes("zoho.create"), false);
+});
+
+Deno.test("a changed recipient stops delivery after PDF generation", async () => {
+  const { deps, calls } = makeDeps();
+  const customer = await deps.db.customer("c1");
+  deps.buildPdf = () => {
+    deps.db.customer = () => Promise.resolve({ ...customer, phone: "919800000002" });
+    return Promise.resolve(new Uint8Array());
+  };
+  assertEquals(await processBill(bill(), deps), "queued");
+  assertEquals(calls.includes("meta"), false);
+  assertEquals(calls.includes("requestCancel:b1"), true);
+});
+
+Deno.test("unauthenticated and non-POST calls never read business data", async () => {
+  const { deps } = makeDeps();
+  deps.businessName = () => Promise.reject(new Error("unexpected read"));
+  assertEquals((await handleSendBills(new Request("https://x"), deps)).status, 401);
+  assertEquals((await handleSendBills(new Request("https://x", { headers: authed().headers }), deps)).status, 405);
+});
+
+Deno.test("lost create response blocks a second Zoho POST and records an IST expiry", async () => {
+  const { deps, calls, updates } = makeDeps();
+  let reserved = false;
+  deps.now = () => new Date("2026-12-14T20:00:00Z");
+  deps.db.reserveLink = (_id, expiry) => {
+    assertEquals(expiry, "2027-01-14");
+    const allowed = !reserved;
+    reserved = true;
+    return Promise.resolve(allowed);
+  };
+  deps.zoho.create = ({ expiry }) => {
+    calls.push("post:" + expiry);
+    return Promise.reject(new Error("missing response"));
+  };
+  assertEquals(await processBill(bill(), deps), "queued");
+  assertEquals(await processBill(bill({ attempts: 3 }), deps), "failed");
+  assertEquals(calls, ["post:2027-01-14"]);
+  assertEquals(last(updates).failure_reason, "Check payment link in Zoho before retrying: HKREF");
 });

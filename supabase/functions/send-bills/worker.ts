@@ -49,20 +49,23 @@ export interface LinkToCancel {
   id: string;
   zoho_link_id: string | null;
   cancel_attempts: number;
+  link_status?: string;
 }
 
 export type BillOutcome = "sent_whatsapp" | "sent_sms" | "failed" | "skipped" | "queued";
 
 export interface WorkerDeps {
   serviceKey: string;
+  businessName?(): Promise<string>;
   config: { business: string; metaTemplate: string; smsEnabled: boolean; smsTemplateId: string; billPageBase: string };
   db: {
     balance(customerId: string): Promise<number>;
     customer(customerId: string): Promise<Customer>;
     ledger(customerId: string): Promise<{ entries: LedgerItem[]; payments: LedgerItem[] }>;
-    updateBill(billId: string, fields: Record<string, unknown>): Promise<void>;
+    updateBill(billId: string, fields: Record<string, unknown>, expectedLink?: string | null): Promise<void>;
     linkState(billId: string): Promise<LinkState>;
     // Sets link_status 'open' only while it is 'none' or 'cancelled'; false when cash flagged it meanwhile.
+    reserveLink(id: string, expiry: string): Promise<boolean>;
     setLinkOpen(billId: string, linkId: string, url: string): Promise<boolean>;
     // Flags an 'open' link for the cancel sweep; no-op otherwise.
     requestCancel(billId: string): Promise<void>;
@@ -74,7 +77,7 @@ export interface WorkerDeps {
     cancelRequested(limit: number): Promise<LinkToCancel[]>;
   };
   zoho: {
-    create(input: { amountRupees: number; reference: string; description: string; phone: string }): Promise<{ id: string; url: string }>;
+    create(input: { expiry: string; amountRupees: number; reference: string; description: string; phone: string }): Promise<{ id: string; url: string }>;
     cancel(linkId: string): Promise<void>;
   };
   meta(to: string, template: string, components: unknown[]): Promise<MetaResult>;
@@ -109,27 +112,33 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Cancels one link. On failure it stays 'cancel_requested' for the sweep, until the cap marks it
 // 'cancel_failed' (paid or expired links can't be cancelled; Task 13 marks paid ones 'paid').
-async function cancelLink(b: LinkToCancel, deps: WorkerDeps): Promise<void> {
+async function cancelLink(b: LinkToCancel, deps: WorkerDeps): Promise<boolean> {
+  if (b.link_status === "cancel_failed") return false;
   try {
     if (b.zoho_link_id) await deps.zoho.cancel(b.zoho_link_id);
-    await deps.db.updateBill(b.id, { link_status: "cancelled" });
+    await deps.db.updateBill(b.id, { link_status: "cancelled" }, b.zoho_link_id);
+    return true;
   } catch (e) {
     const tries = b.cancel_attempts + 1;
     console.error("cancel link failed", b.id, tries, message(e));
     await deps.db.updateBill(b.id, {
       link_status: tries >= MAX_CANCEL_ATTEMPTS ? "cancel_failed" : "cancel_requested",
       cancel_attempts: tries,
-    });
+    }, b.zoho_link_id);
+    return false;
   }
 }
 
 async function cancelOtherLinks(bill: Bill, deps: WorkerDeps): Promise<void> {
-  for (const other of await deps.db.otherOpenLinks(bill.customer_id, bill.id)) await cancelLink(other, deps);
+  for (const other of await deps.db.otherOpenLinks(bill.customer_id, bill.id)) {
+    if (!await cancelLink(other, deps)) throw new Error("Earlier payment link could not be cancelled");
+  }
 }
 
 // Returns the link URL, or null when cash was recorded while sending (link cancelled, bill re-queued).
 async function ensureLink(bill: Bill, amount: number, customer: Customer, deps: WorkerDeps): Promise<string | null> {
   const link0 = await deps.db.linkState(bill.id); // fresh: cash may have flagged it since the claim
+  if (link0.link_status === "paid") throw new Error("Already paid online");
   if (link0.link_status === "cancel_failed") throw new Error("Earlier payment link could not be cancelled");
   // bill.amount is what the existing link was made for.
   if (link0.link_status === "open" && link0.zoho_link_id && link0.link_url && amount === bill.amount) {
@@ -137,14 +146,18 @@ async function ensureLink(bill: Bill, amount: number, customer: Customer, deps: 
   }
   if (link0.zoho_link_id && ["open", "cancel_requested"].includes(link0.link_status)) {
     await deps.zoho.cancel(link0.zoho_link_id); // stale amount or cash; throws -> bill retried later
-    await deps.db.updateBill(bill.id, { link_status: "cancelled" });
+    await deps.db.updateBill(bill.id, { link_status: "cancelled" }, link0.zoho_link_id);
   } else if (link0.link_status === "cancel_requested") {
     // Cash came in before any link existed; the fresh balance already accounts for it.
     await deps.db.updateBill(bill.id, { link_status: "none" });
   }
-  // ponytail: a crash between create and setLinkOpen orphans a link that was never sent; it carries
-  // bill.reference, so if it is ever paid the Task 13 webhook still credits the right resident.
+  if (amount !== bill.amount) await deps.db.updateBill(bill.id, { amount });
+  const expiry = new Date(deps.now().getTime() + (30 * 24 + 5.5) * 3600000).toISOString().slice(0, 10);
+  if (!await deps.db.reserveLink(bill.id, expiry)) {
+    throw new Error("Check payment link in Zoho before retrying: " + bill.reference);
+  }
   const link = await deps.zoho.create({
+    expiry,
     amountRupees: amount,
     reference: bill.reference,
     description: `${deps.config.business} bill ${customer.flat}`,
@@ -152,23 +165,27 @@ async function ensureLink(bill: Bill, amount: number, customer: Customer, deps: 
   });
   if (await deps.db.setLinkOpen(bill.id, link.id, link.url)) return link.url;
   // Cash flagged the bill mid-send: record the new link first so its cancel can't be lost.
-  await deps.db.updateBill(bill.id, { status: "queued", link_status: "cancel_requested", zoho_link_id: link.id, link_url: null });
+  await deps.db.updateBill(bill.id, { status: "queued", link_status: "cancel_requested", link_pending_since: null, zoho_link_id: link.id, link_url: null });
   await cancelLink({ id: bill.id, zoho_link_id: link.id, cancel_attempts: 0 }, deps);
   return null;
 }
 
-async function uploadPdf(bill: Bill, amount: number, customer: Customer, deps: WorkerDeps): Promise<string> {
+async function uploadPdf(bill: Bill, amount: number, customer: Customer, deps: WorkerDeps): Promise<void> {
   const { entries, payments } = await deps.db.ledger(bill.customer_id);
+  const rows = billRows(entries, payments);
+  if (rows.at(-1)?.running !== amount) throw new Error("Balance changed during billing");
   const bytes = await deps.buildPdf({
     business: deps.config.business, society: customer.society, flat: customer.flat,
-    name: customer.name, rows: billRows(entries, payments), amountDue: amount,
+    name: customer.name, rows, amountDue: amount,
   });
   const path = `${bill.customer_id}/${bill.id}.pdf`;
   await deps.storage.upload(path, bytes);
   const url = await deps.storage.signedUrl(path, PDF_URL_SECONDS);
   const expires = new Date(deps.now().getTime() + PDF_URL_SECONDS * 1000).toISOString();
-  await deps.db.updateBill(bill.id, { pdf_path: path, pdf_url: url, pdf_url_expires_at: expires });
-  return url;
+  await deps.db.updateBill(bill.id, { pdf_path: path, pdf_url: url, pdf_url_expires_at: expires,
+    recipient_phone: customer.phone,
+    bill_snapshot: { business: deps.config.business, society: customer.society, flat: customer.flat, name: customer.name, rows },
+  });
 }
 
 async function sendSmsOnce(bill: Bill, amount: number, phone: string, waReason: string, deps: WorkerDeps): Promise<BillOutcome> {
@@ -184,14 +201,13 @@ async function skip(bill: Bill, reason: string, deps: WorkerDeps): Promise<BillO
   return "skipped";
 }
 
-async function sendWhatsApp(bill: Bill, amount: number, customer: Customer & { phone: string }, linkUrl: string, pdfUrl: string, deps: WorkerDeps): Promise<BillOutcome> {
+async function sendWhatsApp(bill: Bill, amount: number, customer: Customer & { phone: string }, billUrl: string, deps: WorkerDeps): Promise<BillOutcome> {
   if (!(await deps.db.markWaAttempted(bill.id))) {
     // An earlier run died mid-send, so it may have gone out; never send WhatsApp twice.
     return await sendSmsOnce(bill, amount, customer.phone, "earlier attempt's outcome unknown", deps);
   }
   const wa = await deps.meta(customer.phone, deps.config.metaTemplate, [
-    { type: "header", parameters: [{ type: "document", document: { link: pdfUrl, filename: "Bill.pdf" } }] },
-    { type: "body", parameters: [customer.name, String(amount), linkUrl].map((text) => ({ type: "text", text })) },
+    { type: "body", parameters: [customer.name, String(amount), billUrl].map((text) => ({ type: "text", text })) },
   ]);
   if (wa.ok) {
     await deps.db.updateBill(bill.id, { status: "sent_whatsapp", wa_message_id: wa.messageId, failure_reason: null });
@@ -204,7 +220,6 @@ async function sendWhatsApp(bill: Bill, amount: number, customer: Customer & { p
 async function sendBill(bill: Bill, deps: WorkerDeps): Promise<BillOutcome> {
   const amount = await deps.db.balance(bill.customer_id);
   if (amount <= 0) return await skip(bill, "Nothing due", deps);
-  if (amount !== bill.amount) await deps.db.updateBill(bill.id, { amount });
   if (bill.wa_message_id) {
     await deps.db.updateBill(bill.id, { status: "sent_whatsapp" }); // an earlier run already sent it
     return "sent_whatsapp";
@@ -214,11 +229,21 @@ async function sendBill(bill: Bill, deps: WorkerDeps): Promise<BillOutcome> {
 
   // A resident paid this bill's link (Zoho webhook) before it was re-sent: never make a new link.
   if ((await deps.db.linkState(bill.id)).link_status === "paid") return await skip(bill, "Already paid online", deps);
+  const base = new URL(deps.config.billPageBase);
+  if (base.protocol !== "https:" || base.search || base.hash || base.username || base.password) {
+    throw new Error("Invalid BILL_PAGE_BASE");
+  }
   await cancelOtherLinks(bill, deps);
   const linkUrl = await ensureLink(bill, amount, customer, deps);
   if (!linkUrl) return "queued";
-  const pdfUrl = await uploadPdf(bill, amount, customer, deps);
-  return await sendWhatsApp(bill, amount, { ...customer, phone: customer.phone }, linkUrl, pdfUrl, deps);
+  await uploadPdf(bill, amount, customer, deps);
+  const current = await deps.db.linkState(bill.id);
+  const recipient = await deps.db.customer(bill.customer_id);
+  if (recipient.phone !== customer.phone || current.link_status !== "open" || current.link_url !== linkUrl || await deps.db.balance(bill.customer_id) !== amount) {
+    await deps.db.requestCancel(bill.id);
+    throw new Error("Payment link changed during billing");
+  }
+  return await sendWhatsApp(bill, amount, { ...customer, phone: customer.phone }, base.href + "?" + bill.token, deps);
 }
 
 export async function processBill(bill: Bill, deps: WorkerDeps): Promise<BillOutcome> {
@@ -253,7 +278,11 @@ export async function handleSendBills(req: Request, deps: WorkerDeps): Promise<R
   if (!deps.serviceKey || !safeEqual(auth, `Bearer ${deps.serviceKey}`)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const started = deps.now().getTime();
+  if (deps.businessName) {
+    deps = { ...deps, config: { ...deps.config, business: await deps.businessName() } };
+  }
   try {
     await sweepCancellations(deps);
   } catch (e) {

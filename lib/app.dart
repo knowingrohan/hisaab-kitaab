@@ -7,6 +7,7 @@ import 'package:hisaab_kitaab/core/router/app_router.dart';
 import 'package:hisaab_kitaab/core/theme/app_theme.dart';
 import 'package:hisaab_kitaab/features/app_lock/presentation/pin_lock_screen.dart';
 import 'package:hisaab_kitaab/features/app_lock/providers/app_lock_provider.dart';
+import 'package:hisaab_kitaab/features/splash/presentation/splash_screen.dart';
 
 class HisaabKitaabApp extends ConsumerStatefulWidget {
   const HisaabKitaabApp({super.key});
@@ -59,9 +60,19 @@ class _HisaabKitaabAppState extends ConsumerState<HisaabKitaabApp>
             statusBarColor: Colors.transparent,
             systemNavigationBarContrastEnforced: true,
           ),
-          child: lockState.isLocked
-              ? const PinLockScreen()
-              : child ?? const SizedBox.shrink(),
+          child: switch (lockState) {
+            AppLockState(isLoading: true) => const SplashScreen(),
+            AppLockState(hasError: true) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => ref.invalidate(appLockProvider),
+                  child: const Text('Unable to read app lock. Tap to retry.'),
+                ),
+              ),
+            ),
+            AppLockState(isLocked: true) => const PinLockScreen(),
+            _ => child ?? const SizedBox.shrink(),
+          },
         );
       },
     );

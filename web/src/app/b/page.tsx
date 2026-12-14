@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 
 // SMS links are `<BILL_PAGE_BASE>?<token>`: DLT templates only allow the variable part after '?'.
 export const dynamic = "force-dynamic";
+export const metadata = {
+  referrer: "no-referrer",
+  robots: { index: false, follow: false },
+} as const;
 
 const TOKEN = /^[0-9a-f]{48}$/;
 
@@ -35,7 +39,7 @@ async function loadBill(token: string): Promise<Bill | null | "error"> {
   });
   const { data, error } = await db.rpc("get_bill_by_token", { p_token: token });
   if (error) {
-    console.error("get_bill_by_token failed", error);
+    console.error("get_bill_by_token failed", error.code);
     return "error";
   }
   return data as Bill | null;
@@ -63,11 +67,12 @@ export default async function BillPage({
       </p>
 
       <section className="mt-5 rounded-xl bg-white p-5 shadow-sm">
-        <p className="text-sm text-gray-600">Amount due</p>
+        <p className="text-sm text-gray-600">{bill.pay_url ? "Amount due" : "Original bill amount"}</p>
         <p className="text-4xl font-extrabold">{rupees(bill.amount)}</p>
         {bill.pay_url ? (
           <a
             href={bill.pay_url}
+            referrerPolicy="no-referrer"
             className="mt-4 block rounded-lg bg-green-mid py-3 text-center text-lg font-bold text-white"
           >
             Pay {rupees(bill.amount)}
@@ -78,7 +83,7 @@ export default async function BillPage({
           </p>
         )}
         {bill.pdf_url && (
-          <a href={bill.pdf_url} className="mt-3 block text-center font-semibold text-green-mid underline">
+          <a href={bill.pdf_url} referrerPolicy="no-referrer" className="mt-3 block text-center font-semibold text-green-mid underline">
             Download PDF
           </a>
         )}

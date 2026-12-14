@@ -14,12 +14,14 @@ const deps: WebhookDeps = {
   },
   db: {
     billByMessage: async (waMessageId) => {
-      const { data, error } = await db.from("bills").select("id, token, amount, status, customers(phone)")
-        .eq("wa_message_id", waMessageId).maybeSingle();
+      const { data, error } = await db.from("bills").select("id, token, amount, status, recipient_phone")
+        .eq("wa_message_id", waMessageId).eq("status", "sent_whatsapp").maybeSingle();
       if (error) throw new Error(`bill lookup: ${error.message}`);
       if (!data) return null;
-      const c = data.customers as unknown as { phone: string | null } | null;
-      return { id: data.id, token: data.token, amount: data.amount, status: data.status, phone: c?.phone ?? null };
+      const page = await db.rpc("get_bill_by_token", { p_token: data.token });
+      if (page.error) throw new Error("Bill eligibility lookup failed");
+      if (!page.data) return null;
+      return { id: data.id, token: data.token, amount: data.amount, status: data.status, phone: data.recipient_phone };
     },
     markSmsSent: async (id) => {
       const { data, error } = await db.rpc("mark_sms_sent", { p_bill: id });
@@ -27,7 +29,7 @@ const deps: WebhookDeps = {
       return data as boolean;
     },
     updateBill: async (id, fields) => {
-      const { error } = await db.from("bills").update(fields).eq("id", id);
+      const { error } = await db.from("bills").update(fields).eq("id", id).eq("status", "sent_whatsapp");
       if (error) throw new Error(`update bill: ${error.message}`);
     },
   },

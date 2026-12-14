@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:hisaab_kitaab/core/models/customer.dart';
+import 'package:hisaab_kitaab/core/supabase/ledger_pages.dart';
 import 'package:hisaab_kitaab/core/supabase/supabase_tables.dart';
 
 class CustomerRepository {
@@ -61,42 +62,23 @@ class CustomerRepository {
   }
 
   Future<List<CustomerWithBalance>> getAllWithBalance() async {
-    final rows = await _client
+    final rows = await ledgerPages((first, last) => _client
         .from(SupabaseTables.customerBalances)
         .select()
         .order('name')
-        .order('customer_id');
+        .order('customer_id')
+        .range(first, last)
+        .count(CountOption.exact));
     return rows.map(CustomerWithBalance.fromBalanceRow).toList();
   }
 
   Future<CustomerWithBalance?> getWithBalance(String id) async {
     final row = await _client
-        .from(SupabaseTables.customers)
-        .select('*, societies(name)')
-        .eq('id', id)
-        .single();
-
-    final customer = Customer.fromJson(row);
-
-    final entries = await _client
-        .from(SupabaseTables.entries)
-        .select('total_amount')
-        .eq('customer_id', id);
-
-    final payments = await _client
-        .from(SupabaseTables.payments)
-        .select('amount')
-        .eq('customer_id', id);
-
-    final gave = (entries as List).fold<int>(0, (s, e) => s + (e['total_amount'] as int));
-    final got = (payments as List).fold<int>(0, (s, p) => s + (p['amount'] as int));
-
-    return CustomerWithBalance(
-      customer: customer,
-      balance: gave - got,
-      totalGave: gave,
-      totalGot: got,
-    );
+        .from(SupabaseTables.customerBalances)
+        .select()
+        .eq('customer_id', id)
+        .maybeSingle();
+    return row == null ? null : CustomerWithBalance.fromBalanceRow(row);
   }
 
   Stream<CustomerWithBalance?> watchWithBalance(String id) {

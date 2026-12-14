@@ -15,10 +15,10 @@ final overdueCountProvider = Provider.autoDispose<int>((ref) {
   return customers.where((c) => c.balance >= threshold).length;
 });
 
-final pendingCustomersProvider = StreamProvider<List<Customer>>((ref) {
+final pendingCustomersProvider = StreamProvider.autoDispose<List<Customer>>((ref) {
   return ref.watch(customerRepositoryProvider).watchPending();
 });
 
-final pendingCustomersCountProvider = Provider<int>((ref) {
+final pendingCustomersCountProvider = Provider.autoDispose<int>((ref) {
   return ref.watch(pendingCustomersProvider).valueOrNull?.length ?? 0;
 });

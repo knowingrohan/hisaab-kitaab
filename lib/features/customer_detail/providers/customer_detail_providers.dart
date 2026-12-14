@@ -8,16 +8,16 @@ import 'package:hisaab_kitaab/core/repositories/entry_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/transaction_repository.dart';
 
 final customerWithBalanceProvider =
-    StreamProvider.family<CustomerWithBalance?, String>((ref, id) {
+    StreamProvider.autoDispose.family<CustomerWithBalance?, String>((ref, id) {
   return ref.watch(customerRepositoryProvider).watchWithBalance(id);
 });
 
 final customerTransactionsProvider =
-    StreamProvider.family<List<TransactionItem>, String>((ref, id) {
+    StreamProvider.autoDispose.family<List<TransactionItem>, String>((ref, id) {
   return ref.watch(transactionRepositoryProvider).watchForCustomer(id);
 });
 
 final entryEditHistoryProvider =
-    FutureProvider.family<List<EditRecord>, String>((ref, entryId) {
+    FutureProvider.autoDispose.family<List<EditRecord>, String>((ref, entryId) {
   return ref.read(entryRepositoryProvider).getEditHistory(entryId);
 });

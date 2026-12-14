@@ -45,6 +45,6 @@ final societyRepositoryProvider = Provider<SocietyRepository>((ref) {
   return SocietyRepository(Supabase.instance.client);
 });
 
-final societiesProvider = StreamProvider<List<Society>>((ref) {
+final societiesProvider = StreamProvider.autoDispose<List<Society>>((ref) {
   return ref.watch(societyRepositoryProvider).watchAll();
 });

@@ -51,8 +51,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _upsert(Map<String, dynamic> updates) async {
-    await ref.read(configRepositoryProvider).upsert(updates);
+  Future<void> _upsert(Map<String, dynamic> updates, {String? success}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(configRepositoryProvider).upsert(updates);
+      if (mounted && success != null) {
+        messenger.showSnackBar(SnackBar(content: Text(success)));
+      }
+    } on Exception {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Could not save settings. Try again.')),
+        );
+      }
+    }
   }
 
   void _insertVariable(String variable) {
@@ -140,13 +152,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _handleAppLockToggle(bool enable) async {
+  Future<void> _saveLock(Future<void> operation, String success) async {
     final messenger = ScaffoldMessenger.of(context);
+    try {
+      await operation;
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text(success)));
+    } on Exception {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Could not update app lock. Try again.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleAppLockToggle(bool enable) async {
     if (enable) {
       final pin = await showPinSetupSheet(context);
       if (pin == null || !mounted) return;
-      await ref.read(appLockProvider.notifier).enableLock(pin);
-      messenger.showSnackBar(const SnackBar(content: Text('App lock enabled')));
+      await _saveLock(
+        ref.read(appLockProvider.notifier).enableLock(pin),
+        'App lock enabled',
+      );
     } else {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -172,19 +199,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       );
       if (confirmed != true || !mounted) return;
-      await ref.read(appLockProvider.notifier).disableLock();
-      messenger.showSnackBar(
-        const SnackBar(content: Text('App lock disabled')),
+      await _saveLock(
+        ref.read(appLockProvider.notifier).disableLock(),
+        'App lock disabled',
       );
     }
   }
 
   Future<void> _handleChangePin() async {
-    final messenger = ScaffoldMessenger.of(context);
     final pin = await showPinSetupSheet(context);
     if (pin == null || !mounted) return;
-    await ref.read(appLockProvider.notifier).changePin(pin);
-    messenger.showSnackBar(const SnackBar(content: Text('PIN updated')));
+    await _saveLock(
+      ref.read(appLockProvider.notifier).changePin(pin),
+      'PIN updated',
+    );
   }
 
   @override
@@ -333,10 +361,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             _upsert({
                               'business_name': _businessNameCtrl.text.trim(),
                               'upi_id': _upiIdCtrl.text.trim(),
-                            });
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Profile saved')),
-                            );
+                            }, success: 'Profile saved');
                           },
                           style: OutlinedButton.styleFrom(
                             shape: RoundedRectangleBorder(
@@ -491,10 +516,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             onPressed: () {
                               _upsert({
                                 'whatsapp_template': _templateCtrl.text.trim(),
-                              });
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Template saved')),
-                              );
+                              }, success: 'Template saved');
                             },
                             child: const Text('Save Template'),
                           ),

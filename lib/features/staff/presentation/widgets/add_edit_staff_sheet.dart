@@ -17,7 +17,7 @@ const _kPermissions = [
   ('call_customer', 'Call Customer', 'Can call customers from the app'),
   ('whatsapp', 'WhatsApp', 'Can send WhatsApp messages'),
   ('sms', 'SMS', 'Can send SMS messages'),
-  ('send_bills', 'Can send bills', 'Can send bills to customers'),
+  ('send_bills', 'Can send bills', 'Requires View Entries'),
 ];
 
 class AddEditStaffSheet extends ConsumerStatefulWidget {

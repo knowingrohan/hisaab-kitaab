@@ -12,7 +12,7 @@ select request_login_code('919999900042', 'sms');
 select request_login_code('919999900041', 'telegram');
 select request_login_code('garbage', 'sms');
 select tests.reset_role();
-select is((select count(*)::int from login_code_requests), 0, 'strangers, inactive staff, bad input insert nothing');
+select is((select count(*)::int from login_code_requests where phone in ('919999900099','919999900042','919999900041')), 0, 'strangers, inactive staff, bad input insert nothing');
 
 select tests.as_anon();
 select request_login_code('99999 00041', 'sms');

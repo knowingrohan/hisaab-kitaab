@@ -129,6 +129,6 @@ final staffRepositoryProvider = Provider<StaffRepository>((ref) {
   return StaffRepository(Supabase.instance.client);
 });
 
-final activeStaffProvider = StreamProvider<List<StaffMember>>((ref) {
+final activeStaffProvider = StreamProvider.autoDispose<List<StaffMember>>((ref) {
   return ref.watch(staffRepositoryProvider).watchActive();
 });

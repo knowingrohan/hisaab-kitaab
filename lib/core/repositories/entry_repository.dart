@@ -46,45 +46,13 @@ class EntryRepository {
     });
   }
 
-  /// Updates an entry and records the change in entry_edits.
-  /// The DB trigger automatically increments entries.edit_count.
+  /// The database audits the change in the same transaction.
   Future<void> updateEntry({
     required String entryId,
     required int newAmount,
     String? newDescription,
     required DateTime newDate,
-    required String editorName,
   }) async {
-    final userId = _client.auth.currentUser!.id;
-
-    // Fetch current values for the audit record
-    final current = await _client
-        .from(SupabaseTables.entries)
-        .select()
-        .eq('id', entryId)
-        .single();
-
-    final currentAmount = current['total_amount'] as int;
-    final currentDesc = current['description'] as String?;
-    final currentDate = DateTime.parse(current['entry_date'] as String);
-
-    // Insert audit record (trigger handles edit_count increment)
-    await _client.from(SupabaseTables.entryEdits).insert({
-      'entry_id': entryId,
-      'edited_by': userId,
-      'edited_by_name': editorName,
-      'amount_before': currentAmount,
-      'amount_after': newAmount,
-      'description_before': currentDesc,
-      'description_after':
-          newDescription != null && newDescription.isNotEmpty
-              ? newDescription
-              : null,
-      'date_before': currentDate.toIso8601String().substring(0, 10),
-      'date_after': newDate.toIso8601String().substring(0, 10),
-    });
-
-    // Update the entry itself
     await _client.from(SupabaseTables.entries).update({
       'total_amount': newAmount,
       'description':
@@ -92,7 +60,7 @@ class EntryRepository {
               ? newDescription
               : null,
       'entry_date': newDate.toIso8601String().substring(0, 10),
-    }).eq('id', entryId);
+    }).eq('id', entryId).select('id').single();
   }
 
   Future<List<EditRecord>> getEditHistory(String entryId) async {

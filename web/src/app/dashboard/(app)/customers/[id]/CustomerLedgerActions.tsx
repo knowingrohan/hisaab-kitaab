@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Spinner } from "../../_components/Spinner";
@@ -9,52 +9,57 @@ import { todayIsoDate } from "../../_lib/format";
 export function CustomerLedgerActions({ customerId }: { customerId: string }) {
   const router = useRouter();
   const supabase = createClient();
-  const [isPending, startTransition] = useTransition();
+  const [refreshing, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  async function addEntry(formData: FormData) {
-    setError(null);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+  const writing = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const isPending = saving || refreshing;
+
+  async function save(event: React.FormEvent<HTMLFormElement>, kind: "entry" | "payment") {
+    event.preventDefault();
+    if (writing.current || refreshing) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const amount = Number(formData.get("amount"));
-
-    const { error } = await supabase.from("entries").insert({
-      customer_id: customerId,
-      created_by: user?.id,
-      total_amount: amount,
-      description: String(formData.get("description") ?? "").trim() || null,
-      entry_date: String(formData.get("date") || todayIsoDate()),
-    });
-
-    if (error) {
-      setError(error.message);
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 2147483647) {
+      setError("Enter a positive amount in whole rupees.");
       return;
     }
-    startTransition(() => router.refresh());
-  }
-
-  async function addPayment(formData: FormData) {
+    writing.current = true;
+    setSaving(true);
     setError(null);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    const amount = Number(formData.get("amount"));
-
-    const { error } = await supabase.from("payments").insert({
-      customer_id: customerId,
-      created_by: user?.id,
-      amount,
-      mode: formData.get("mode"),
-      notes: String(formData.get("notes") ?? "").trim() || null,
-      payment_date: String(formData.get("date") || todayIsoDate()),
-    });
-
-    if (error) {
-      setError(error.message);
-      return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        setError("Sign in again to record this transaction.");
+        return;
+      }
+      const common = { customer_id: customerId, created_by: user.id };
+      const date = String(formData.get("date") || todayIsoDate());
+      const { error } = kind === "entry"
+        ? await supabase.from("entries").insert({
+            ...common,
+            total_amount: amount,
+            description: String(formData.get("description") ?? "").trim() || null,
+            entry_date: date,
+          })
+        : await supabase.from("payments").insert({
+            ...common,
+            amount,
+            mode: formData.get("mode"),
+            notes: String(formData.get("notes") ?? "").trim() || null,
+            payment_date: date,
+          });
+      if (error) throw error;
+      form.reset();
+      startTransition(() => router.refresh());
+    } catch {
+      setError("Could not confirm the transaction. Check the ledger before trying again.");
+    } finally {
+      writing.current = false;
+      setSaving(false);
     }
-    startTransition(() => router.refresh());
   }
 
   return (
@@ -65,7 +70,7 @@ export function CustomerLedgerActions({ customerId }: { customerId: string }) {
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <form action={addEntry} className="rounded-lg border border-[#E2E4E9] bg-white p-4">
+        <form onSubmit={(event) => save(event, "entry")} className="rounded-lg border border-[#E2E4E9] bg-white p-4">
           <h2 className="font-semibold text-[#1A1C1C]">You Gave</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Field label="Amount">
@@ -87,7 +92,7 @@ export function CustomerLedgerActions({ customerId }: { customerId: string }) {
           </button>
         </form>
 
-        <form action={addPayment} className="rounded-lg border border-[#E2E4E9] bg-white p-4">
+        <form onSubmit={(event) => save(event, "payment")} className="rounded-lg border border-[#E2E4E9] bg-white p-4">
           <h2 className="font-semibold text-[#1A1C1C]">You Got</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Field label="Amount">

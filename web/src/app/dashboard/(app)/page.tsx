@@ -15,13 +15,19 @@ export default async function DashboardPage() {
         .from("entries")
         .select("id, total_amount, description, entry_date, created_at, customers(name, flat_number)")
         .order("created_at", { ascending: false })
-        .limit(5),
+        .limit(5).throwOnError(),
       supabase
         .from("payments")
         .select("id, amount, mode, payment_date, created_at, customers(name, flat_number)")
         .order("created_at", { ascending: false })
-        .limit(5),
+        .limit(5).throwOnError(),
     ]);
+
+  const cutoff = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { data: alerts, count } = await supabase.from("bills")
+    .select("reference, amount, link_status, customers(name, flat_number)", { count: "exact" })
+    .or(`link_status.eq.cancel_failed,link_pending_since.lt.${cutoff}`)
+    .order("updated_at", { ascending: false }).limit(20).throwOnError();
 
   const totalGiven = customers.reduce((sum, customer) => sum + customer.totalGiven, 0);
   const totalPaid = customers.reduce((sum, customer) => sum + customer.totalPaid, 0);
@@ -58,6 +64,21 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-5">
+      {!!alerts.length && (
+        <section role="alert" className="rounded-xl border border-amber-400 bg-amber-50 p-4">
+          <h2 className="font-semibold">Check payment links in Zoho ({count})</h2>
+          <p>Confirm the payment or cancellation by reference before sending another bill.</p>
+          <ul className="mt-2">
+            {alerts.map((bill) => (
+              <li key={bill.reference}>
+                {customerLabel(bill.customers)?.name} · {formatRupees(bill.amount)} · {bill.reference} ·{" "}
+                {bill.link_status === "cancel_failed" ? "Cancellation failed" : "Creation unconfirmed"}
+              </li>
+            ))}
+          </ul>
+          {alerts.length < (count ?? 0) && <p>Showing the 20 most recent issues.</p>}
+        </section>
+      )}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-[#1A1C1C]">

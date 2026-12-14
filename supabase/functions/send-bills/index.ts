@@ -45,6 +45,7 @@ async function allRows(table: string, columns: string, customerId: string): Prom
 
 const deps: WorkerDeps = {
   serviceKey: SERVICE_KEY,
+  businessName,
   config: {
     business: DEFAULT_BUSINESS, // replaced per request
     metaTemplate: Deno.env.get("META_BILL_TEMPLATE") ?? "",
@@ -56,10 +57,10 @@ const deps: WorkerDeps = {
     balance: async (id) => must(await db.rpc("customer_balance", { p_customer: id }), "customer_balance") as number,
     customer: async (id) => {
       const c = must(
-        await db.from("customers").select("name, flat_number, phone, societies(name)").eq("id", id).single(),
+        await db.from("customers").select("name, flat_number, phone, is_active, societies(name)").eq("id", id).single(),
         "customer",
-      ) as { name: string; flat_number: string; phone: string | null; societies: { name: string } | null };
-      return { name: c.name, flat: c.flat_number, society: c.societies?.name ?? "", phone: c.phone };
+      ) as { name: string; flat_number: string; phone: string | null; is_active: boolean; societies: { name: string } | null };
+      return { name: c.name, flat: c.flat_number, society: c.societies?.name ?? "", phone: c.is_active ? c.phone : null };
     },
     ledger: async (id) => {
       const e = await allRows("entries", "entry_date, created_at, description, total_amount", id);
@@ -69,15 +70,20 @@ const deps: WorkerDeps = {
         payments: p.map((r) => ({ date: r.payment_date, created_at: r.created_at, note: r.notes, amount: r.amount })),
       };
     },
-    updateBill: async (id, fields) => {
-      must(await db.from("bills").update(fields).eq("id", id), "update bill");
+    updateBill: async (id, fields, expectedLink) => {
+      const query = db.from("bills").update(fields).eq("id", id);
+      // Late cancellation responses must not overwrite a replacement link.
+      if (expectedLink) query.eq("zoho_link_id", expectedLink).in("link_status", ["open", "cancel_requested"]);
+      must(await query, "update bill");
     },
     linkState: async (id) =>
       must(await db.from("bills").select("link_status, zoho_link_id, link_url").eq("id", id).single(), "link state") as LinkState,
+    reserveLink: async (id, expiry) =>
+      must(await db.rpc("reserve_bill_link", { p_bill: id, p_expiry: expiry }), "reserve link") as boolean,
     setLinkOpen: async (id, linkId, url) => {
       const rows = must(
-        await db.from("bills").update({ link_status: "open", zoho_link_id: linkId, link_url: url, cancel_attempts: 0 })
-          .eq("id", id).in("link_status", ["none", "cancelled"]).select("id"),
+        await db.from("bills").update({ link_status: "open", link_pending_since: null, zoho_link_id: linkId, link_url: url, cancel_attempts: 0 })
+          .eq("id", id).not("link_pending_since", "is", null).in("link_status", ["none", "cancelled"]).select("id"),
         "open link",
       );
       return (rows ?? []).length > 0;
@@ -87,8 +93,8 @@ const deps: WorkerDeps = {
     },
     otherOpenLinks: async (customerId, billId) =>
       (must(
-        await db.from("bills").select("id, zoho_link_id, cancel_attempts").eq("customer_id", customerId).neq("id", billId)
-          .in("link_status", ["open", "cancel_requested"]),
+        await db.from("bills").select("id, zoho_link_id, cancel_attempts, link_status").eq("customer_id", customerId).neq("id", billId)
+          .in("link_status", ["open", "cancel_requested", "cancel_failed"]),
         "open links",
       ) ?? []) as LinkToCancel[],
     markWaAttempted: async (id) => must(await db.rpc("mark_wa_attempted", { p_bill: id }), "mark_wa_attempted") as boolean,
@@ -121,4 +127,4 @@ const deps: WorkerDeps = {
   now: () => new Date(),
 };
 
-Deno.serve(async (req) => handleSendBills(req, { ...deps, config: { ...deps.config, business: await businessName() } }));
+Deno.serve((req) => handleSendBills(req, deps));

@@ -119,7 +119,7 @@ void main() {
   testWidgets('staff bill their own society', (tester) async {
     final repository = await openOverdue(
       tester,
-      const StaffRole({'send_bills': true}, societyId: 'palm'),
+      const StaffRole({'send_bills': true, 'view_entries': true}, societyId: 'palm'),
     );
 
     await tester.tap(find.text('Send bill + payment link to 2'));
@@ -128,6 +128,11 @@ void main() {
     await tester.pump();
 
     expect(repository.calls.single.societyId, 'palm');
+  });
+
+  testWidgets('billing permission alone cannot expose statements', (tester) async {
+    await openOverdue(tester, const StaffRole({'send_bills': true}, societyId: 'palm'));
+    expect(find.textContaining('Send bill'), findsNothing);
   });
 
   testWidgets('staff without send_bills see no send button', (tester) async {

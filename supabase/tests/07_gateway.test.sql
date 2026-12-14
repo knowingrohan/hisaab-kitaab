@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(21);
 
 -- One resident owing 600 with a sent bill (open link), and one with a cancelled bill after cash.
 insert into societies (id, name, sort_order) values ('80000000-0000-0000-0000-000000000001', 'Gateway Test', 98);
@@ -51,6 +51,34 @@ update bills set link_status = 'cancel_failed' where reference = 'HKGW00000002';
 select is((select link_status from bills where reference = 'HKGW00000002'), 'paid', 'paid link_status is not overwritten');
 
 select is(record_gateway_payment('HKNOSUCHBILL', 'zp_4', 100, current_date), 'unknown_reference', 'unknown reference');
+select tests.reset_role();
+
+select tests.as_user('919999900002');
+select throws_ok($$insert into payments (customer_id, amount, mode, source, gateway_payment_id)
+  values ('81000000-0000-0000-0000-000000000001', 100, 'online', 'gateway', 'fake')$$,
+  '42501', null, 'admin cannot fabricate gateway payments');
+select throws_ok($$update payments set created_by = auth.uid() where source = 'staff'$$,
+  '42501', null, 'admin cannot change payment authorship');
+select throws_ok($$update payments set customer_id = gen_random_uuid() where source = 'staff'$$,
+  '42501', null, 'payments cannot move between residents');
+update payments set amount = 1 where gateway_payment_id = 'zp_1';
+delete from payments where gateway_payment_id = 'zp_1';
+select throws_ok($$select * from gateway_exceptions$$, '42501', null, 'exceptions require service access');
+select tests.reset_role();
+select is((select amount from payments where gateway_payment_id = 'zp_1'), 600, 'gateway rows survive admin edits and deletes');
+select tests.as_service();
+insert into gateway_exceptions (gateway_payment_id, reference, amount_text, reason)
+  select 'zp_4','HKNOSUCHBILL','100','unknown_reference' from generate_series(1,2)
+  on conflict (gateway_payment_id) do nothing;
+select is((select count(*) from gateway_exceptions where gateway_payment_id = 'zp_4'), 1::bigint, 'exception retries deduplicate');
+update bills set wa_message_id = 'test.failed', wa_attempted_at = now() where reference = 'HKGW00000001';
+update bills set status = 'failed' where reference = 'HKGW00000001';
+select ok((select wa_message_id is null and wa_attempted_at is null from bills where reference = 'HKGW00000001'),
+  'confirmed failed delivery releases WhatsApp guard');
+update bills set status = 'sending', wa_attempted_at = now() where reference = 'HKGW00000001';
+update bills set status = 'failed' where reference = 'HKGW00000001';
+select ok((select wa_attempted_at is not null from bills where reference = 'HKGW00000001'),
+  'unknown delivery preserves WhatsApp guard');
 select tests.reset_role();
 
 select * from finish();

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { createClient } from "@/lib/supabase/client";
-import { formatRupees } from "../_lib/format";
+import { csvCell, formatRupees } from "../_lib/format";
 import type { CustomerBalance } from "../_lib/types";
 
 type SendState = "sending" | "queued" | { error: string };
@@ -23,9 +23,7 @@ export function OverdueActions({ customers }: { customers: CustomerBalance[] }) 
       ]),
     ];
     const csv = rows
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")
-      )
+      .map((row) => row.map(csvCell).join(","))
       .join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const anchor = document.createElement("a");

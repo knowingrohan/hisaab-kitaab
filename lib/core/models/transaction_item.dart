@@ -82,7 +82,8 @@ class AppPayment {
   final DateTime paymentDate;
   final String? notes;
   final DateTime createdAt;
-  final String createdBy;
+  /// Gateway confirmations do not have a human creator.
+  final String? createdBy;
 
   factory AppPayment.fromJson(Map<String, dynamic> json) => AppPayment(
         id: json['id'] as String,
@@ -92,6 +93,6 @@ class AppPayment {
         paymentDate: DateTime.parse(json['payment_date'] as String),
         notes: json['notes'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
-        createdBy: json['created_by'] as String,
+        createdBy: json['created_by'] as String?,
       );
 }

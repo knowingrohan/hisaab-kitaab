@@ -1,7 +1,7 @@
 // Zoho Payments (India) payment links.
 // Docs: https://www.zoho.com/in/payments/api/v1/payment-links/
 //       https://www.zoho.com/in/payments/api/v1/authentication/
-// Scopes: ZohoPay.payments.CREATE, ZohoPay.payments.UPDATE. Amounts are in rupees (decimal), not paise.
+// Scopes: ZohoPay.payments.READ, ZohoPay.payments.CREATE, ZohoPay.payments.UPDATE. Amounts are in rupees (decimal), not paise.
 
 const API_BASE = "https://payments.zoho.in/api/v1";
 const TOKEN_URL = "https://accounts.zoho.in/oauth/v2/token";
@@ -50,6 +50,7 @@ async function call(method: string, path: string, body?: unknown): Promise<Recor
 }
 
 export async function createPaymentLink(input: {
+  expiry: string;
   amountRupees: number;
   reference: string;
   description: string;
@@ -58,6 +59,7 @@ export async function createPaymentLink(input: {
   const json = await call("POST", "/paymentlinks", {
     amount: input.amountRupees,
     currency: "INR",
+    expires_at: input.expiry,
     description: input.description.slice(0, 500),
     reference_id: input.reference,
     phone: input.phone.replace(/^91/, ""),
@@ -70,5 +72,13 @@ export async function createPaymentLink(input: {
 }
 
 export async function cancelPaymentLink(id: string): Promise<void> {
-  await call("PUT", `/paymentlinks/${encodeURIComponent(id)}/cancel`);
+  const path = "/paymentlinks/" + encodeURIComponent(id);
+  try {
+    await call("PUT", path + "/cancel");
+  } catch (error) {
+    // A previous cancellation can succeed even if its response was lost.
+    const response = await call("GET", path);
+    const link = response.payment_links as { status?: string } | undefined;
+    if (link?.status !== "canceled" && link?.status !== "expired") throw error;
+  }
 }

@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(43);
 
 -- Test society T with four residents: 600 (phone), 150 (phone), 300 (no phone), 400 (billed 2 h ago).
 insert into societies (id, name, sort_order) values ('60000000-0000-0000-0000-000000000001', 'Bill Test', 99);
@@ -51,8 +51,14 @@ select tests.as_user('919999900011'); select is(get_my_role(), 'staff', 'staff A
 select throws_ok($$select start_bill_batch(gen_random_uuid(), '10000000-0000-0000-0000-000000000001')$$,
   '42501', null, 'staff without send_bills cannot start a batch');
 select tests.reset_role();
-update staff set permissions = permissions || '{"send_bills": true}' where phone = '919999900011';
+update staff set permissions = permissions || '{"send_bills": true, "view_entries": false}' where phone = '919999900011';
 select tests.as_user('919999900011');
+select throws_ok($$select start_bill_batch(gen_random_uuid(), '10000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'staff without ledger access cannot bill');
+select tests.reset_role();
+update staff set permissions = permissions || '{"send_bills": true, "view_entries": true}' where phone = '919999900011';
+select tests.as_user('919999900011');
+select ok(has_staff_permission('send_bills'), 'staff with both permissions can bill');
 select throws_ok($$select start_bill_batch(gen_random_uuid(), '60000000-0000-0000-0000-000000000001')$$,
   '42501', null, 'staff cannot bill another society');
 select throws_ok($$select start_bill_batch(gen_random_uuid(), null, '61000000-0000-0000-0000-000000000001')$$,
@@ -96,11 +102,12 @@ select results_eq($$select status, amount from bills where batch_id = current_se
   $$values ('queued'::text, 150)$$, 'single customer below threshold is queued');
 select tests.reset_role();
 
--- Cash cancels open links; online does not.
+-- Both cash and online payments invalidate the previous amount.
 insert into payments (customer_id, created_by, amount, mode, payment_date)
 values ('61000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 50, 'online', current_date);
 select is((select link_status from bills where customer_id = '61000000-0000-0000-0000-000000000004' and batch_id is null),
-  'open', 'online payment leaves the link open');
+  'cancel_requested', 'online payment requests link cancellation');
+update bills set link_status = 'open' where customer_id = '61000000-0000-0000-0000-000000000004' and batch_id is null;
 insert into payments (customer_id, created_by, amount, mode, payment_date)
 values ('61000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 50, 'cash', current_date);
 select is((select link_status from bills where customer_id = '61000000-0000-0000-0000-000000000004' and batch_id is null),
@@ -136,9 +143,11 @@ insert into entries (customer_id, created_by, total_amount, entry_date, descript
   ('61000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 70, current_date - 1, 'shirts');
 insert into payments (customer_id, created_by, amount, mode, payment_date)
 values ('61000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 100, 'online', current_date - 2);
-insert into bills (customer_id, amount, status, link_status, link_url, pdf_url, pdf_url_expires_at, token)
+insert into bills (customer_id, amount, status, link_status, link_url, pdf_url, pdf_url_expires_at, token, recipient_phone, bill_snapshot)
 values ('61000000-0000-0000-0000-000000000005', 70, 'sent_sms', 'open', 'https://pay.example/l',
-        'https://pdf.example/x', now() + interval '1 day', repeat('ab', 24));
+        'https://pdf.example/x', now() + interval '1 day', repeat('ab', 24), '919800000005',
+        jsonb_build_object('business', 'Santhe Ledger', 'society', 'Bill Test', 'flat', 'T-5', 'name', 'Paid Off',
+          'rows', jsonb_build_array(jsonb_build_object('date', current_date - 1, 'note', 'shirts', 'gave', 70, 'got', 0, 'running', 70))));
 select tests.as_anon();
 select is(get_bill_by_token(repeat('ab', 24))::jsonb - 'rows' - 'business',
   '{"society": "Bill Test", "flat": "T-5", "name": "Paid Off", "amount": 70,
@@ -151,6 +160,13 @@ select ok(get_bill_by_token(repeat('ab', 24))::jsonb ? 'business', 'bill carries
 select is(get_bill_by_token(repeat('cd', 24))::jsonb, null, 'wrong token returns null');
 select throws_ok($$select count(*) from bills$$, '42501', null, 'anon cannot read bills');
 select tests.reset_role();
+update entries set description = 'future private note' where description = 'shirts' and customer_id = '61000000-0000-0000-0000-000000000005';
+select is(get_bill_by_token(repeat('ab', 24))::jsonb #>> '{rows,0,note}', 'shirts', 'bills never show future edits');
+update customers set phone = '9800000015' where id = '61000000-0000-0000-0000-000000000005';
+select is(get_bill_by_token(repeat('ab', 24))::jsonb, null, 'phone reassignment revokes bill access');
+update customers set phone = '9800000005' where id = '61000000-0000-0000-0000-000000000005';
+update bills set link_status = 'paid' where token = repeat('ab', 24);
+select is(get_bill_by_token(repeat('ab', 24))::jsonb, null, 'paid bill no longer returns private data');
 update bills set link_status = 'paid', pdf_url_expires_at = now() - interval '1 minute' where token = repeat('ab', 24);
 select tests.as_anon();
 select is(get_bill_by_token(repeat('ab', 24))::jsonb ->> 'pay_url', null, 'paid bill has no pay link');

@@ -9,6 +9,7 @@ import { Spinner } from "../_components/Spinner";
 type Permissions = {
   view_entries: boolean;
   send_reminders: boolean;
+  send_bills: boolean;
   add_customers: boolean;
   edit_customers: boolean;
   view_invoices: boolean;
@@ -21,7 +22,7 @@ type StaffRow = {
   id: string;
   name: string;
   phone: string;
-  email: string;
+  email: string | null;
   society_id: string | null;
   permissions: Permissions;
   is_active: boolean;
@@ -30,6 +31,7 @@ type StaffRow = {
 const PERMISSION_LABELS: Record<keyof Permissions, string> = {
   view_entries: "View entries",
   send_reminders: "Send reminders",
+  send_bills: "Send bills (requires View entries)",
   add_customers: "Add customers",
   edit_customers: "Edit customers",
   view_invoices: "View invoices",
@@ -41,6 +43,7 @@ const PERMISSION_LABELS: Record<keyof Permissions, string> = {
 const DEFAULT_PERMISSIONS: Permissions = {
   view_entries: true,
   send_reminders: false,
+  send_bills: false,
   add_customers: false,
   edit_customers: false,
   view_invoices: false,
@@ -67,10 +70,12 @@ export function StaffTable({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<StaffRow | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [savingAccess, setSavingAccess] = useState(false);
   const supabase = createClient();
 
   async function addStaff(e: React.FormEvent) {
     e.preventDefault();
+    if (adding) return;
     setError(null);
     setAdding(true);
 
@@ -79,7 +84,7 @@ export function StaffTable({
       .insert({
         name: form.name,
         phone: form.phone,
-        email: form.email,
+        email: form.email.trim() || null,
         society_id: form.society_id || null,
         permissions: DEFAULT_PERMISSIONS,
       })
@@ -98,56 +103,49 @@ export function StaffTable({
 
   async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || savingEdit) return;
     setError(null);
     setSavingEdit(true);
     const formData = new FormData(e.currentTarget);
     const updates = {
       name: String(formData.get("name") ?? "").trim(),
       phone: String(formData.get("phone") ?? "").trim(),
-      email: String(formData.get("email") ?? "").trim(),
+      email: String(formData.get("email") ?? "").trim() || null,
       society_id: String(formData.get("society_id") ?? "") || null,
     };
 
-    const { error } = await supabase.from("staff").update(updates).eq("id", editing.id);
+    const { data, error } = await supabase.from("staff").update(updates)
+      .eq("id", editing.id).select().single();
     setSavingEdit(false);
     if (error) {
       setError(error.message);
       return;
     }
     setStaff((prev) =>
-      prev.map((row) => (row.id === editing.id ? { ...row, ...updates } : row))
+      prev.map((row) => (row.id === editing.id ? data : row))
     );
     setEditing(null);
   }
 
-  async function togglePermission(row: StaffRow, key: keyof Permissions) {
-    const nextPermissions = { ...row.permissions, [key]: !row.permissions[key] };
-
-    setStaff((prev) =>
-      prev.map((s) => (s.id === row.id ? { ...s, permissions: nextPermissions } : s))
-    );
-
-    const { error } = await supabase
-      .from("staff")
-      .update({ permissions: nextPermissions })
-      .eq("id", row.id);
-
-    if (error) setError(error.message);
-  }
-
-  async function toggleActive(row: StaffRow) {
-    const nextActive = !row.is_active;
-    setStaff((prev) =>
-      prev.map((s) => (s.id === row.id ? { ...s, is_active: nextActive } : s))
-    );
-
-    const { error } = await supabase
-      .from("staff")
-      .update({ is_active: nextActive })
-      .eq("id", row.id);
-
-    if (error) setError(error.message);
+  async function changeAccess(row: StaffRow, updates: { permissions: Permissions } | { is_active: boolean }) {
+    if (savingAccess) return;
+    setSavingAccess(true);
+    setError(null);
+    try {
+      // A stale tab must not restore a permission another admin just revoked.
+      let query = supabase.from("staff").update(updates).eq("id", row.id)
+        .eq("is_active", row.is_active);
+      if ("permissions" in updates) {
+        query = query.eq("permissions", JSON.stringify(row.permissions));
+      }
+      const { data, error } = await query.select().single();
+      if (error || !data) throw new Error("Staff update not confirmed");
+      setStaff((prev) => prev.map((s) => (s.id === row.id ? data : s)));
+    } catch {
+      setError("Could not confirm the access change. Refresh to see current permissions.");
+    } finally {
+      setSavingAccess(false);
+    }
   }
 
   return (
@@ -182,10 +180,9 @@ export function StaffTable({
         </div>
         <div>
           <label className="block text-xs text-[#5D5F5F] mb-1">
-            Email (Google account)
+            Email (optional)
           </label>
           <input
-            required
             type="email"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -253,8 +250,11 @@ export function StaffTable({
                         >
                           <input
                             type="checkbox"
-                            checked={row.permissions[key]}
-                            onChange={() => togglePermission(row, key)}
+                            disabled={savingAccess}
+                            checked={row.permissions[key] ?? false}
+                            onChange={() => changeAccess(row, {
+                              permissions: { ...row.permissions, [key]: !row.permissions[key] },
+                            })}
                           />
                           {PERMISSION_LABELS[key]}
                         </label>
@@ -264,7 +264,8 @@ export function StaffTable({
                 </td>
                 <td className="px-4 py-3 align-top">
                   <button
-                    onClick={() => toggleActive(row)}
+                    disabled={savingAccess}
+                    onClick={() => changeAccess(row, { is_active: !row.is_active })}
                     className={`text-xs font-medium rounded-full px-3 py-1 ${
                       row.is_active
                         ? "bg-[#ECFDF5] text-[#16A34A]"
@@ -276,6 +277,7 @@ export function StaffTable({
                 </td>
                 <td className="px-4 py-3 align-top">
                   <button
+                    disabled={savingAccess}
                     onClick={() => setEditing(row)}
                     className="rounded-lg border border-[#E2E4E9] px-2.5 py-1.5 text-xs font-medium text-[#1A1C1C] hover:bg-[#F0F2F5]"
                   >
@@ -318,13 +320,12 @@ export function StaffTable({
             </label>
             <label className="block sm:col-span-2">
               <span className="mb-1 block text-xs font-medium text-[#5D5F5F]">
-                Email (Google account)
+                Email (optional)
               </span>
               <input
                 name="email"
                 type="email"
-                defaultValue={editing.email}
-                required
+                defaultValue={editing.email ?? ""}
                 className="min-h-11 w-full rounded-lg border border-[#E2E4E9] px-3 text-sm outline-none focus:border-[#003886] focus:ring-2 focus:ring-[#003886]/15"
               />
             </label>

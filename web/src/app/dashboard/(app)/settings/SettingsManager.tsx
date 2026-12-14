@@ -24,14 +24,15 @@ export function SettingsManager({
     setError(null);
     const { error } = await supabase
       .from("app_config")
-      .update({
+      .upsert({
+        id: 1,
         owner_name: String(formData.get("owner_name") ?? ""),
         business_name: String(formData.get("business_name") ?? ""),
         phone: String(formData.get("phone") ?? "") || null,
         upi_id: String(formData.get("upi_id") ?? "") || null,
         threshold_amount: Number(formData.get("threshold_amount") || 200),
       })
-      .eq("id", 1);
+      .select("id").single();
     if (error) {
       setError(error.message);
       return;

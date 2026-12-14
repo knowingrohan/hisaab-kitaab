@@ -8,7 +8,6 @@ import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/amount_input.dart';
 import 'package:hisaab_kitaab/features/customer_detail/providers/customer_detail_providers.dart';
 import 'package:intl/intl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Bottom sheet for viewing and editing a pickup entry.
 /// Owner: editable + Save/Delete. Staff/Customer: read-only + history.
@@ -81,12 +80,6 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
       return;
     }
 
-    final user = Supabase.instance.client.auth.currentUser;
-    final editorName =
-        (user?.userMetadata?['full_name'] as String?)?.isNotEmpty == true
-        ? user!.userMetadata!['full_name'] as String
-        : user?.email ?? 'Owner';
-
     setState(() => _saving = true);
     try {
       await ref
@@ -98,7 +91,6 @@ class _EntryEditSheetState extends ConsumerState<EntryEditSheet> {
                 ? null
                 : _descCtrl.text.trim(),
             newDate: _selectedDate,
-            editorName: editorName,
           );
       ref.invalidate(entryEditHistoryProvider(widget.entry.id));
       if (mounted) Navigator.of(context).pop();

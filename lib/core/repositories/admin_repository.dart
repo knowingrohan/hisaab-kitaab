@@ -81,6 +81,6 @@ final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return AdminRepository(Supabase.instance.client);
 });
 
-final adminsProvider = StreamProvider<List<AdminMember>>((ref) {
+final adminsProvider = StreamProvider.autoDispose<List<AdminMember>>((ref) {
   return ref.watch(adminRepositoryProvider).watchAll();
 });

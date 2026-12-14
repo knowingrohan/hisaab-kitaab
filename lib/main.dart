@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hisaab_kitaab/app.dart';
+import 'package:hisaab_kitaab/core/auth/secure_session_storage.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -19,8 +20,13 @@ void main() async {
 
   await dotenv.load();
 
+  final url = _supabaseUrl.isEmpty ? dotenv.env['SUPABASE_URL']! : _supabaseUrl;
   await Supabase.initialize(
-    url: _supabaseUrl.isEmpty ? dotenv.env['SUPABASE_URL']! : _supabaseUrl,
+    url: url,
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SecureSessionStorage(url),
+      detectSessionInUri: false,
+    ),
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 

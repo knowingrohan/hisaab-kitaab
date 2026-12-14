@@ -42,9 +42,9 @@ class CsvExporter {
     ];
     for (final c in customers) {
       rows.add([
-        c.name,
-        c.flatNumber,
-        c.phone ?? '',
+        _spreadsheetText(c.name),
+        _spreadsheetText(c.flatNumber),
+        _spreadsheetText(c.phone ?? ''),
         c.totalGave,
         c.totalGot,
         c.balance,
@@ -63,9 +63,9 @@ class CsvExporter {
     List<TransactionItem> transactions,
   ) async {
     final rows = <List<dynamic>>[
-      ['Customer', customer.name],
-      ['Flat', customer.flatNumber],
-      ['Phone', customer.phone ?? ''],
+      ['Customer', _spreadsheetText(customer.name)],
+      ['Flat', _spreadsheetText(customer.flatNumber)],
+      ['Phone', _spreadsheetText(customer.phone ?? '')],
       ['Total Billed', customer.totalGave],
       ['Total Paid', customer.totalGot],
       ['Balance', customer.balance],
@@ -78,7 +78,7 @@ class CsvExporter {
         DateFormat('dd/MM/yyyy').format(t.date),
         t.isGave ? 'Entry' : 'Payment',
         t.amount,
-        t.description ?? '',
+        _spreadsheetText(t.description ?? ''),
       ]);
     }
 

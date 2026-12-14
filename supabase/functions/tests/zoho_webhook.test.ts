@@ -34,14 +34,17 @@ function paidEvent(amount = "600.00", eventType = "payment_link.paid"): string {
 
 function makeDeps(result = "recorded") {
   const calls: GatewayPayment[] = [];
+  const issues: string[] = [];
   const deps: ZohoWebhookDeps = {
+    liveMode: false,
+    recordException: (issue) => { issues.push(issue.reason); return Promise.resolve(); },
     signingKey: KEY,
     recordPayment: (p) => {
       calls.push(p);
       return Promise.resolve(result);
     },
   };
-  return { deps, calls };
+  return { deps, calls, issues };
 }
 
 async function post(body: string, deps: ZohoWebhookDeps, signature?: string | null): Promise<Response> {
@@ -69,14 +72,26 @@ Deno.test("a paid link records the payment in whole rupees with the IST date", a
 
 Deno.test("duplicate and unknown reference both answer 200", async () => {
   for (const result of ["duplicate", "unknown_reference"]) {
-    const { deps } = makeDeps(result);
+    const { deps, issues } = makeDeps(result);
     assertEquals((await post(paidEvent(), deps)).status, 200);
+    assertEquals(issues, result === "duplicate" ? [] : ["unknown_reference"]);
   }
 });
 
-Deno.test("a non-whole rupee amount is rejected with 400 and not recorded", async () => {
+Deno.test("paise, overflow and non-INR payments are retained for review without credit", async () => {
+  const { deps, calls, issues } = makeDeps();
+  for (const event of [paidEvent("600.50"), paidEvent("2147483648"), paidEvent().replace("INR", "USD")]) {
+    assertEquals((await post(event, deps)).status, 200);
+  }
+  assertEquals(issues, ["invalid_amount", "invalid_amount", "wrong_currency"]);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("production ignores test payments and retries failed reconciliation writes", async () => {
   const { deps, calls } = makeDeps();
-  assertEquals((await post(paidEvent("600.50"), deps)).status, 400);
+  assertEquals((await post(paidEvent(), { ...deps, liveMode: true })).status, 400);
+  deps.recordException = () => Promise.reject(new Error("offline"));
+  assertEquals((await post(paidEvent("0.50"), deps)).status, 500);
   assertEquals(calls.length, 0);
 });
 
@@ -88,7 +103,7 @@ Deno.test("other events answer 200 and record nothing", async () => {
 });
 
 Deno.test("a DB error answers 500 so Zoho retries", async () => {
-  const deps: ZohoWebhookDeps = { signingKey: KEY, recordPayment: () => Promise.reject(new Error("db down")) };
+  const deps: ZohoWebhookDeps = { ...makeDeps().deps, recordPayment: () => Promise.reject(new Error("db down")) };
   assertEquals((await post(paidEvent(), deps)).status, 500);
 });
 
