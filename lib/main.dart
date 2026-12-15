@@ -14,6 +14,7 @@ const _sentryDsn = String.fromEnvironment('SENTRY_DSN', defaultValue: '');
 // Overrides the .env URL, e.g. http://127.0.0.1:54321 for a USB phone using the
 // local Supabase through `adb reverse`.
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +28,9 @@ void main() async {
       localStorage: SecureSessionStorage(url),
       detectSessionInUri: false,
     ),
-    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+    anonKey: _supabaseAnonKey.isEmpty
+        ? dotenv.env['SUPABASE_ANON_KEY']!
+        : _supabaseAnonKey,
   );
 
   GoogleFonts.config.allowRuntimeFetching = false;

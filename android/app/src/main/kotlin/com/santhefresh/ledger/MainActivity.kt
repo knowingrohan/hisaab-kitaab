@@ -1,4 +1,4 @@
-package com.hisaabkitaab.hisaab_kitaab
+package com.santhefresh.ledger
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 
