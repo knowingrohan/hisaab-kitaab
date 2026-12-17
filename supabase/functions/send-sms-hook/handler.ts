@@ -42,11 +42,12 @@ export async function handleHook(req: Request, deps: HookDeps): Promise<Response
   if (!channel) return Response.json({});
 
   if (channel !== "whatsapp" && !deps.smsEnabled) return fail(400, "SMS login is not available. Use WhatsApp.");
+  const started = Date.now();
   const result = channel === "whatsapp"
     ? await deps.sendWhatsApp(phone, deps.metaTemplate, code)
     : await deps.sendSms(phone, deps.msg91TemplateId, code);
   if (!result.ok) {
-    console.error("send failed", channel, result.reason);
+    console.error("send failed", channel, `${Date.now() - started}ms`, result.reason);
     return fail(500, deps.smsEnabled ? "Could not send the code. Try again or use SMS." : "Could not send the code. Try again.");
   }
   return Response.json({});

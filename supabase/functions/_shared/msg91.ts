@@ -7,6 +7,7 @@ export async function sendSms(
   to: string,
   templateId: string,
   vars: Record<string, string>,
+  timeoutMs: number = SEND_TIMEOUT_MS,
 ): Promise<SmsResult> {
   const authkey = Deno.env.get("MSG91_AUTH_KEY");
   if (!authkey) return { ok: false, reason: "MSG91 credentials not configured" };
@@ -19,7 +20,7 @@ export async function sendSms(
         short_url: "0",
         recipients: [{ mobiles: to, ...vars }],
       }),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.type === "error") {

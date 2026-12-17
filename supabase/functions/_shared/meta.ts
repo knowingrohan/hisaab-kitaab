@@ -1,6 +1,8 @@
 // unsure: no clear answer (timeout, network, 5xx), so Meta may have sent it anyway.
 export type MetaResult = { ok: true; messageId: string } | { ok: false; reason: string; unsure?: boolean };
 export const SEND_TIMEOUT_MS = 10_000;
+// Supabase Auth gives the Send SMS hook 5 seconds in total, so the login code send must give up sooner.
+export const HOOK_SEND_TIMEOUT_MS = 3_500;
 
 // Meta's authentication-template format: the code in the body and in the copy-code button.
 export function authComponents(code: string): unknown[] {
@@ -14,6 +16,7 @@ export async function sendTemplate(
   to: string,
   template: string,
   components: unknown[],
+  timeoutMs: number = SEND_TIMEOUT_MS,
 ): Promise<MetaResult> {
   const phoneNumberId = Deno.env.get("META_PHONE_NUMBER_ID");
   const token = Deno.env.get("META_ACCESS_TOKEN");
@@ -32,7 +35,7 @@ export async function sendTemplate(
           components,
         },
       }),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, reason: json?.error?.message ?? `Meta HTTP ${res.status}`, unsure: res.status >= 500 };
