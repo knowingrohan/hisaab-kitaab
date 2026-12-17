@@ -19,10 +19,10 @@ After approval, testers join at https://play.google.com/apps/testing/com.santhef
 - Old Play apps `com.santhefresh.khataapp` (published, cannot be deleted) and `com.appslelo.santhefreshapp`
   (draft) were left untouched.
 
-Edge Functions not redeployed (hosted has only send-sms-hook v3). Redeploy them before any billing.
+Hosted has send-sms-hook and whatsapp-webhook. Deploy the billing functions before any billing.
 Reissue legacy bills without snapshots. Staff billing requires both `view_entries` and `send_bills`.
-Meta: AiSensy delinked; the Santhe Ledger number ending 7778 still needs a fresh SMS code from the client.
-Only Test Messaging Account exists. Callback URL blank. See [production checklist](docs/production-checklist.md).
+Meta reports Santhe Ledger ending 7778 VERIFIED and CONNECTED. The production WhatsApp
+webhook is deployed. Meta app published and messages subscribed. See [production checklist](docs/production-checklist.md).
 CLI default DB image 17.6.1.106 crashed in pgTAP; use 17.6.1.121.
 
 Zoho needs ZohoPay.payments.READ, CREATE and UPDATE. Keep ZOHO_TEST_MODE false in production.
@@ -34,9 +34,10 @@ Never clear an uncertain reservation just because it timed out.
 
 ## Now
 
-- On `feat/mvp-ledger`. Waiting on Google review and the client's SMS code.
+- On `feat/mvp-ledger`. Waiting on Google review.
 - Meta verified Santhe Fresh (portfolio 1525141282808860, app 3368502143342586).
-  Test account 1198249482858913 has active login_code and monthly_bill templates.
+  Production WABA 1210594911389377 has active login_code and monthly_bill templates.
+  Phone ID 1562117136978072 is registered. The recipient confirmed the direct OTP test.
 - Flutter `.env` points at local Supabase; web and release builds point at hosted.
   Never push local Supabase auth config to hosted. Back up .env and skills-lock.json before switching to main.
 - Untracked `brand/` and `docs/header/` are intentionally excluded.
@@ -45,12 +46,14 @@ Never clear an uncertain reservation just because it timed out.
 
 1. After approval, install from the testing link and check login, ledger, biometrics and imports.
 2. Collect 12 testers opted in for 14 days if the account falls under Google's rule (not checked).
-3. With the client, verify the WhatsApp number, add billing and submit both production templates. Bill body is
+3. Verify end-to-end WhatsApp login through hosted Supabase Auth. Bill body is
    "Hello {{1}}, your bill is ₹{{2}}. View and pay here: {{3}} Thank you for using Santhe Ledger."
 4. With approval, permanent credentials and README deployment steps for Meta, Zoho, Vault, cron and webhooks.
 5. Test payments, reconcile Khatabook, clean out test data before go-live.
 
 ## Bugs and requests
+
+- [ ] **Later — WhatsApp customer replies.** Decide whether to add a staff inbox, an automatic reply, or both. The webhook currently acknowledges incoming messages without storing or displaying them or sending a reply.
 
 - Gateway exceptions need service-side review. Uncertain Zoho creates require manual reconciliation by reference.
 - CSV multiline skipped-row numbering, Hindi PDF fonts, obsolete reminder setting, legacy role docs and archive dependency remain.

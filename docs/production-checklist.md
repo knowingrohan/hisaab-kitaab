@@ -2,13 +2,13 @@
 
 ## WhatsApp for Santhe Fresh
 
-- [ ] When the SIM holder is available, use Verify now on the existing Santhe Ledger number ending 7778. Request a fresh SMS and verify it in Meta.
-- [ ] Add a production Messaging account under Santhe Fresh, link the verified number and confirm billing with the owner. Only Test Messaging Account appeared on Dec 15.
-- [ ] Confirm the production phone number ID in API Setup. Keep the app ID, account ID and phone number ID separate.
-- [ ] Submit both templates in the production account. Match META_TEMPLATE_LANG to the approved language for both. The sender defaults to en.
-- [ ] Confirm app publication and access for whatsapp_business_management and whatsapp_business_messaging. Both showed Ready for testing on Dec 15.
+- [x] Meta verified the number ending 7778 and confirmed CONNECTED after Cloud API registration.
+- [x] Confirmed production WABA 1210594911389377 and ₹1,000 funding.
+- [x] Configured phone ID 1562117136978072 and verified the rotated production token via Graph API.
+- [x] Both English templates are active. Confirm delivery and end-to-end login separately.
+- [x] Meta confirmed publication of Santhe Ledger on Dec 17. Both WhatsApp scopes were selected for the system user.
 
-### Templates to submit
+### Production templates
 
 | Name | Category | Content |
 | --- | --- | --- |
@@ -22,7 +22,8 @@ Example bill parameters in order are Asha, 450 and https://example.com/b/demo. U
 - [ ] Pause billing. Back up hosted data and follow the [deployment steps](../README.md#deploying-the-backend) for both December 14 migrations and matching clients. Keep local auth settings off hosted Supabase.
 - [ ] Check all names in supabase/functions/.env.example against the release environment. Store credentials outside Git. Confirm the owner can sign in before enabling real traffic.
 - [ ] Deploy and verify send-sms-hook, send-bills, whatsapp-webhook and zoho-webhook. Check Vault and cron before resuming billing.
-- [ ] In Meta, verify https://hodydebjtjejmhnctjlv.supabase.co/functions/v1/whatsapp-webhook with META_VERIFY_TOKEN and subscribe to messages. Confirm a signed status event reaches the handler.
+- [x] Verified the hosted whatsapp-webhook callback, subscribed messages and the production WABA, and passed Meta’s sample test. A simulated signed delivery status returned 200 and an invalid signature returned 401.
+- [ ] Verify a live bill delivery status when billing is enabled.
 - [ ] Set BILL_PAGE_BASE to the released web domain with /b. Confirm ZohoPay.payments.READ, CREATE and UPDATE, ZOHO_TEST_MODE=false and payment_link.paid delivery to https://hodydebjtjejmhnctjlv.supabase.co/functions/v1/zoho-webhook.
 - [ ] With approval, test login, bill receipt, payment and duplicate webhook delivery. Verify one ledger credit and reconcile with Khatabook. Check uncertain links in Zoho before retrying.
 
