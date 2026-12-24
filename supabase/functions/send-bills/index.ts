@@ -7,7 +7,9 @@ import { type Bill, handleSendBills, type LinkState, type LinkToCancel, type Wor
 
 const db = serviceClient();
 const BUCKET = "bills";
-const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+// Bearer key for cron (vault 'service_role_key') and self-invokes. Hosted Supabase's injected service key
+// may not match the legacy key the CLI shows, so a dedicated SEND_BILLS_KEY in both places is preferred.
+const SERVICE_KEY = Deno.env.get("SEND_BILLS_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const SELF_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/send-bills`;
 const PAGE = 1000; // PostgREST's default max rows per request
 const DEFAULT_BUSINESS = "Santhe Ledger";

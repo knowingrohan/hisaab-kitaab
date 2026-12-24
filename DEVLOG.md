@@ -244,6 +244,7 @@ All 9 items built in a single session:
 
 | Date | Session | What was built | Status after |
 |------|---------|----------------|-------------|
+| 2026-12-25 02:45 | 47 | Removed dead code, unused icons, old mockups and generated graph files (about 14,200 lines). Fast-forwarded `main` to `feat/mvp-ledger` and pushed both. Added optional `ZOHO_API_BASE` (sandbox) and a dedicated `SEND_BILLS_KEY` for send-bills. | Cleanup is `ad82951`; Zoho changes are in this session's closing commit on `feat/mvp-ledger`. Analyzer 0 issues; 92 Flutter, 7 web and 67 function tests passed. Rohan reported the sandbox payment worked once; not checked in the database. |
 | 2026-12-17 | 46 | Checked the live inbound WhatsApp test and added customer reply handling to the backlog. | A signed POST returned HTTP 200 at 15:59:59 IST. No message content was stored. |
 | 2026-12-17 | 45 | Confirmed OTP receipt. Published Santhe Ledger with its privacy URL, deployed whatsapp-webhook and subscribed the production WABA and messages field. | Nine tests passed. Meta sample succeeded. Signed delivery simulation returned 200 and bad signature returned 401. No reply inbox implemented. |
 | 2026-12-17 | 44 | Registered Santhe Ledger on the production WABA, verified funding and both templates, and activated the rotated system user token in hosted Supabase after revoking the token exposed in diagnostic output. | Meta reported CONNECTED and accepted one direct login_code test. Temporary functions removed. App login and webhooks still need verification. |

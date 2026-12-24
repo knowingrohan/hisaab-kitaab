@@ -3,7 +3,8 @@
 //       https://www.zoho.com/in/payments/api/v1/authentication/
 // Scopes: ZohoPay.payments.READ, ZohoPay.payments.CREATE, ZohoPay.payments.UPDATE. Amounts are in rupees (decimal), not paise.
 
-const API_BASE = "https://payments.zoho.in/api/v1";
+// Sandbox: https://paymentssandbox.zoho.in/api/v1, with ZOHO_TEST_MODE=true for its webhooks.
+const API_BASE = Deno.env.get("ZOHO_API_BASE") || "https://payments.zoho.in/api/v1";
 const TOKEN_URL = "https://accounts.zoho.in/oauth/v2/token";
 const TOKEN_MARGIN_MS = 60_000;
 const TIMEOUT_MS = 10_000;
