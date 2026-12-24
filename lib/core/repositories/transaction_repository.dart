@@ -27,9 +27,6 @@ class TransactionRepository {
     ]).asyncMap((_) => _buildTimeline(customerId));
   }
 
-  Future<List<TransactionItem>> getForCustomer(String customerId) =>
-      _buildTimeline(customerId);
-
   Future<List<TransactionItem>> _buildTimeline(String customerId) async {
     Future<List<Map<String, dynamic>>> load(String table) => ledgerPages(
       (first, last) => _client

@@ -10,6 +10,7 @@ import 'package:hisaab_kitaab/core/repositories/customer_repository.dart';
 import 'package:hisaab_kitaab/core/repositories/society_repository.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/csv_exporter.dart';
+import 'package:hisaab_kitaab/core/utils/text_helpers.dart';
 import 'package:hisaab_kitaab/features/app_lock/presentation/pin_lock_screen.dart';
 import 'package:hisaab_kitaab/features/app_lock/providers/app_lock_provider.dart';
 import 'package:hisaab_kitaab/features/home/providers/home_providers.dart';
@@ -231,7 +232,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ? config!.businessName
         : 'My Press Shop';
     final upiId = config?.upiId ?? '';
-    final initials = _initials(ownerName.isNotEmpty ? ownerName : businessName);
+    final initials = initialsFor(ownerName.isNotEmpty ? ownerName : businessName);
     final threshold = config?.thresholdAmount ?? 200;
 
     return Scaffold(
@@ -950,12 +951,5 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       onTap: onTap,
     );
-  }
-
-  static String _initials(String name) {
-    final words = name.trim().split(RegExp(r'\s+'));
-    if (words.isEmpty) return '';
-    if (words.length == 1) return words[0][0].toUpperCase();
-    return '${words[0][0]}${words[1][0]}'.toUpperCase();
   }
 }

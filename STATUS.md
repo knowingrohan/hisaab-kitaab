@@ -40,7 +40,7 @@ Never clear an uncertain reservation just because it timed out.
   Phone ID 1562117136978072 is registered. The recipient confirmed the direct OTP test.
 - Flutter `.env` points at local Supabase; web and release builds point at hosted.
   Never push local Supabase auth config to hosted. Back up .env and skills-lock.json before switching to main.
-- Untracked `brand/` and `docs/header/` are intentionally excluded.
+- Untracked `brand/` is intentionally excluded.
 
 ## Next
 

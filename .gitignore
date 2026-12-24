@@ -47,7 +47,7 @@ app.*.map.json
 
 .claude
 
-graphify-out/cache
+graphify-out/
 .agents
 .env
 .env.local

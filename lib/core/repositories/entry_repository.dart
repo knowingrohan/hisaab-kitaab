@@ -18,17 +18,6 @@ class EntryRepository {
         .map((rows) => rows.map(AppEntry.fromJson).toList());
   }
 
-  Future<List<AppEntry>> getForCustomer(String customerId) async {
-    final data = await _client
-        .from(SupabaseTables.entries)
-        .select()
-        .eq('customer_id', customerId)
-        .order('entry_date', ascending: false);
-    return (data as List)
-        .map((r) => AppEntry.fromJson(r as Map<String, dynamic>))
-        .toList();
-  }
-
   Future<void> add({
     required String customerId,
     required int totalAmount,

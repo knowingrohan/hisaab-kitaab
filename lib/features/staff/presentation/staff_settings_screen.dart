@@ -7,6 +7,7 @@ import 'package:hisaab_kitaab/core/repositories/staff_repository.dart';
 import 'package:hisaab_kitaab/core/config/feature_flags.dart';
 import 'package:hisaab_kitaab/core/theme/app_colors.dart';
 import 'package:hisaab_kitaab/core/utils/phone.dart';
+import 'package:hisaab_kitaab/core/utils/text_helpers.dart';
 import 'package:hisaab_kitaab/features/staff/presentation/admins_section.dart';
 import 'package:hisaab_kitaab/features/staff/presentation/widgets/add_edit_staff_sheet.dart';
 import 'package:hisaab_kitaab/shared/widgets/hk_gradient_header.dart';
@@ -186,7 +187,7 @@ class _StaffCard extends StatelessWidget {
                   radius: 22,
                   backgroundColor: _purple.withValues(alpha: 0.12),
                   child: Text(
-                    _initials(staff.name),
+                    initialsFor(staff.name),
                     style: const TextStyle(
                       color: _purple,
                       fontWeight: FontWeight.w700,
@@ -274,12 +275,6 @@ class _StaffCard extends StatelessWidget {
 
   List<String> _activePermissions(Map<String, bool> perms) =>
       perms.entries.where((e) => e.value).map((e) => e.key).toList();
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return name.isNotEmpty ? name[0].toUpperCase() : '?';
-  }
 
   String _permLabel(String key) {
     const labels = {

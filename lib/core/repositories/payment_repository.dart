@@ -17,15 +17,6 @@ class PaymentRepository {
         .map((rows) => rows.map(AppPayment.fromJson).toList());
   }
 
-  Future<List<AppPayment>> getForCustomer(String customerId) async {
-    final data = await _client
-        .from(SupabaseTables.payments)
-        .select()
-        .eq('customer_id', customerId)
-        .order('payment_date', ascending: false);
-    return (data as List).map((r) => AppPayment.fromJson(r as Map<String, dynamic>)).toList();
-  }
-
   Future<void> add({
     required String customerId,
     required int amount,
